@@ -1,0 +1,90 @@
+//! Pure Rust PDF extraction and semantic HTML. No native engine or runtime fallback.
+use lopdf::Document;
+mod budgets;
+mod content;
+pub mod conversion;
+mod document_layout;
+mod extract;
+mod figures;
+mod file_boundary;
+mod font_cmap;
+mod font_data;
+mod font_outlines;
+mod font_program;
+mod font_widths;
+mod fonts;
+mod glyph_outline;
+mod graphics;
+mod headings;
+mod html;
+mod lines;
+mod math;
+mod math_display;
+mod math_html;
+mod math_inline;
+pub mod model;
+mod normalize;
+mod ocr_rows;
+mod ocr_text;
+mod operations;
+mod pdf_io;
+mod reading;
+mod regions;
+mod render;
+pub mod semantic;
+mod state;
+mod structure;
+mod table_rules;
+mod tables;
+mod text;
+pub use conversion::{Conversion, ResultDocument, convert};
+pub use reading::{ReadingOptions, format_html};
+#[cfg(target_arch = "wasm32")]
+mod wasm;
+
+const MAX_INPUT: usize = 64 * 1024 * 1024;
+const MAX_PAGES: usize = 200;
+
+pub fn extract_document(bytes: &[u8], password: Option<&str>) -> Result<model::Evidence, String> {
+    let document = open_document(bytes, password)?;
+    let mut evidence = model::Evidence { pages: Vec::new(), diagnostics: Vec::new() };
+    for (index, (_, id)) in document.get_pages().into_iter().enumerate() {
+        let (page, diagnostics) = extract::page(&document, id, index)?;
+        evidence.pages.push(page);
+        evidence.diagnostics.extend(diagnostics);
+    }
+    Ok(evidence)
+}
+
+pub fn open_document(bytes: &[u8], password: Option<&str>) -> Result<Document, String> {
+    if bytes.len() > MAX_INPUT {
+        return Err("input: PDF exceeds 64 MiB".into());
+    }
+    let options = lopdf::LoadOptions {
+        password: password.map(str::to_owned),
+        max_decompressed_size: Some(16 * 1024 * 1024),
+        ..Default::default()
+    };
+    let normalized = file_boundary::normalized(bytes)?;
+    let mut document =
+        Document::load_mem_with_options(&normalized, options).map_err(|error| format!("load: {error}"))?;
+    if document.is_encrypted() {
+        document.decrypt(password.unwrap_or("")).map_err(|error| format!("password: {error}"))?;
+    }
+    if document.get_pages().len() > MAX_PAGES {
+        return Err("pages: PDF exceeds the 200-page prototype limit".into());
+    }
+    Ok(document)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_existing_fixture_and_rejects_invalid_input() {
+        let document = open_document(include_bytes!("../../../web/sample.pdf"), None).unwrap();
+        assert_eq!(document.get_pages().len(), 2);
+        assert!(open_document(b"not a PDF", None).is_err());
+    }
+}
