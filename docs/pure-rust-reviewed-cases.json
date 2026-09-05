@@ -1,0 +1,52 @@
+{
+  "method": "Manual source-page PNG review; extraction counts are diagnostics only.",
+  "holdout": [
+    "08",
+    "24",
+    "25"
+  ],
+  "reviewed": [
+    {
+      "id": "03",
+      "sha256": "780dfb696f292c10ebd9fcc7215dfaea1eb070482a47ad0833a620460bad22e8",
+      "page": 1,
+      "figure_groups": 1,
+      "figure_components": [
+        "cyan circuit panel (a)",
+        "spectrum chart (b)",
+        "panel labels and chart axes"
+      ],
+      "order": [
+        "abstract",
+        "I. INTRODUCTION",
+        "II. RESULTS",
+        "planar SPP waveguide",
+        "Fig. 1.",
+        "III. SUMMARY",
+        "REFERENCES"
+      ],
+      "caption_body_separate": true
+    },
+    {
+      "id": "04",
+      "sha256": "82b1564d0e9ba7e8592ada833b42b7f483f48caa80573e8b69e99f5150d0bc4e",
+      "page": 1,
+      "text_anchors": [
+        "有机磷农药中毒患者的救治体会",
+        "病例与方法"
+      ],
+      "notes": "Original page includes the end of another article above the title; source font mappings contain some questionable characters. No editorial spelling correction."
+    },
+    {
+      "id": "06",
+      "sha256": "daa4cd55e2a5cec33ea991f75bab3fdc724487b7b66ef534f454f1c423c1c17b",
+      "page": 1,
+      "text_anchors": [
+        "吾丧我",
+        "内容摘要",
+        "想象"
+      ],
+      "notes": "Check punctuation within paragraphs and keep footnotes separate."
+    }
+  ]
+}
