@@ -1,0 +1,11 @@
+/target/
+/web/pkg/
+/web/vendor/
+/output/
+/node_modules/
+/.playwright-cli/
+/crates/*/target/
+/web/pure-pkg/
+__pycache__/
+*.py[cod]
+.DS_Store

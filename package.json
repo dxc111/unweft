@@ -1,0 +1,16 @@
+{
+  "name": "unweft",
+  "description": "基于 Rust 和 WebAssembly，在本地将 PDF 转换为可重排的 HTML",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup-pdfium.mjs",
+    "build": "wasm-pack build --target no-modules --out-dir web/pkg --release -- --locked",
+    "dev": "node scripts/serve.mjs",
+    "fixture": "node scripts/make-fixture.mjs",
+    "test": "cargo test --locked",
+    "build:rust": "wasm-pack build crates/unweft --target web --out-dir ../../web/pure-pkg --release -- --locked && node scripts/rust-notices.mjs",
+    "test:rust": "cargo test --manifest-path crates/unweft/Cargo.toml --locked"
+  }
+}

@@ -1,0 +1,34 @@
+[package]
+name = "unweft"
+description = "基于 Rust 和 WebAssembly，在本地将 PDF 转换为可重排的 HTML"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.93"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lopdf = { version = "=0.44.0", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+hayro-cmap = { version = "=0.1.0", features = ["embed-cmaps"] }
+hayro = { version = "=0.7.1", default-features = false, features = ["embed-fonts", "embed-cmaps"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+base64 = "0.22"
+read-fonts = "=0.39.2"
+skrifa = "=0.42.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+lopdf = { version = "=0.44.0", default-features = false, features = ["wasm_js"] }
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
