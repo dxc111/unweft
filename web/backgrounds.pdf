@@ -1,0 +1,64 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> /XObject << /Im1 8 0 R >> >> /Contents 9 0 R >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> /XObject << /Im1 8 0 R >> >> /Contents 10 0 R >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+8 0 obj
+<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 12 >>
+stream
+–næ´(<dÈæPZ
+endstream
+endobj
+9 0 obj
+<< /Length 133 >>
+stream
+q 0.9 g 40 655 450 70 re f Q
+BT /F1 12 Tf 50 700 Td (Body on a vector panel) Tj ET
+BT /F1 12 Tf 50 684 Td (continues visibly.) Tj ET
+
+endstream
+endobj
+10 0 obj
+<< /Length 145 >>
+stream
+q 612 0 0 792 0 0 cm /Im1 Do Q
+BT /F1 12 Tf 50 700 Td (Body on a raster background) Tj ET
+BT /F1 12 Tf 50 684 Td (also continues visibly.) Tj ET
+
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000293 00000 n 
+0000000466 00000 n 
+0000000563 00000 n 
+0000000665 00000 n 
+0000000770 00000 n 
+0000000925 00000 n 
+0000001109 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+1306
+%%EOF

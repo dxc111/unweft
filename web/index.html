@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unweft · PDFium prototype</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <header><p class="eyebrow">PDF TO HTML · PDFIUM PROTOTYPE</p><h1>Unweft</h1>
+    <p>Keep the words, pictures, and reading flow. Your PDF stays on this device.</p></header>
+  <form id="form">
+    <label>PDF document<input id="file" type="file" accept="application/pdf,.pdf" required></label>
+    <label>Password, if needed<input id="password" type="password" autocomplete="off"></label>
+    <div class="actions"><button id="convert">Convert to HTML</button>
+      <button id="sample" type="button" class="secondary">Try sample</button>
+      <button id="cancel" type="button" class="secondary" hidden>Cancel</button>
+      <a id="download" hidden download="converted.html">Download HTML</a></div>
+  </form>
+  <p id="status" role="status" aria-live="polite">Ready. Select a PDF or try the sample.</p>
+  <progress id="progress" hidden></progress>
+  <ul id="warnings"></ul>
+  <p class="note">Prototype: paragraphs and captions use layout rules. Scanned text needs OCR; complex tables and formulas may need correction.</p>
+  <iframe id="preview" title="Converted HTML preview" sandbox="" hidden></iframe>
+</main>
+<script type="module" src="app.js"></script>
+</html>
