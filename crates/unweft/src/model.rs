@@ -164,7 +164,7 @@ pub struct PageEvidence {
     pub glyphs: Vec<Glyph>,
     pub visuals: Vec<Visual>,
     pub segments: Vec<Segment>,
-    pub structure: std::collections::HashMap<i64, (usize, String)>,
+    pub structure: std::collections::HashMap<i64, StructureTag>,
 }
 
 impl PageEvidence {

@@ -186,9 +186,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
         let heading = line.spans.iter().all(|s| s.math.is_none())
             && (line.size > body * 1.2 || line.bold() && text.chars().count() < 80)
             && !lines::caption(&text);
-        let tags: std::collections::HashSet<i64> =
-            line.spans.iter().flat_map(|s| s.glyphs.iter()).filter_map(|&i| page.glyphs[i].mcid).collect();
-        let tag = if tags.len() == 1 { tags.iter().next().and_then(|id| page.structure.get(id)) } else { None };
+        let tag = crate::structure::line_tag(page, &line);
         let margin = line.rotated
             || line.size < body * 0.9
                 && text.chars().count() < 160
@@ -206,8 +204,8 @@ pub fn page(page: &PageEvidence) -> PageLayout {
                 } else {
                     "paragraph"
                 },
-                |(_, role)| {
-                    if matches!(role.as_str(), "H" | "H1" | "H2" | "H3" | "H4" | "H5" | "H6") {
+                |tag| {
+                    if matches!(tag.role.as_str(), "H" | "H1" | "H2" | "H3" | "H4" | "H5" | "H6") {
                         "heading"
                     } else {
                         "paragraph"
@@ -225,11 +223,11 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             caption: Vec::new(),
             content: Vec::new(),
             caption_content: Vec::new(),
-            structure_key: tag.map(|(order, _)| *order),
-            structure_id: None,
+            structure_key: tag.map(|tag| tag.order),
+            structure_id: tag.filter(|tag| tag.role != "Span").map(|tag| tag.element.clone()),
             table: None,
             heading_level: tag
-                .and_then(|(_, role)| role.strip_prefix('H')?.parse::<u8>().ok())
+                .and_then(|tag| tag.role.strip_prefix('H')?.parse::<u8>().ok())
                 .filter(|n| (1..=6).contains(n)),
             running: None,
         });

@@ -1,4 +1,5 @@
 use crate::{
+    lines::Line,
     model::{PageEvidence, StructureTag},
     pdf_io,
 };
@@ -6,14 +7,14 @@ use lopdf::{Document, Object, ObjectId};
 use std::collections::{HashMap, HashSet};
 
 /// Keep verified identities even when other content on the page is untagged.
-pub fn roles(doc: &Document, page_id: ObjectId, _page: &PageEvidence) -> Result<HashMap<i64, (usize, String)>, String> {
+pub fn roles(doc: &Document, page_id: ObjectId, _page: &PageEvidence) -> Result<HashMap<i64, StructureTag>, String> {
     let catalog = doc.catalog().map_err(|e| e.to_string())?;
     let Ok(root) = catalog.get(b"StructTreeRoot") else {
         return Ok(HashMap::new());
     };
     let mut reader = Reader { doc, target: page_id, tags: HashMap::new(), seen: HashSet::new(), order: 0 };
     reader.walk(root, None, None, "root", 0)?;
-    Ok(reader.tags.into_iter().map(|(key, tag)| (key, (tag.order, tag.role))).collect())
+    Ok(reader.tags)
 }
 
 struct Reader<'a> {
@@ -105,4 +106,26 @@ fn block_role(role: &str) -> bool {
             | "Note"
             | "Title"
     )
+}
+
+pub fn line_tag<'a>(page: &'a PageEvidence, line: &Line) -> Option<&'a StructureTag> {
+    let mut tag: Option<&StructureTag> = None;
+    for glyph in line
+        .spans
+        .iter()
+        .flat_map(|s| &s.glyphs)
+        .map(|&i| &page.glyphs[i])
+        .filter(|g| !g.output_text().trim().is_empty())
+    {
+        let next = page.structure.get(&glyph.mcid?)?;
+        // Stream-local MCIDs must not alias page-local ones.
+        if glyph.source.object != next.page_object {
+            return None;
+        }
+        if tag.is_some_and(|tag| tag.element != next.element) {
+            return None;
+        }
+        tag = Some(tag.map_or(next, |tag| if tag.order < next.order { tag } else { next }));
+    }
+    tag
 }

@@ -10,8 +10,8 @@ pub fn can_join(a: &Block, b: &Block, cross_page: bool) -> bool {
     let (Some(last), Some(first)) = (a.lines.last(), b.lines.first()) else {
         return false;
     };
-    if a.structure_key.is_some() || b.structure_key.is_some() {
-        return !cross_page && a.page == b.page && a.structure_key == b.structure_key;
+    if a.structure_id.is_some() || b.structure_id.is_some() {
+        return a.structure_id == b.structure_id;
     }
     let first_text = first.text();
     if new_item(&first_text) && (cross_page || a.lines.first().is_some_and(|line| new_item(&line.text())))

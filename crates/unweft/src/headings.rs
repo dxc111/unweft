@@ -7,8 +7,8 @@ pub fn continues(a: &Block, b: &Block) -> bool {
     if a.page != b.page || a.heading_level != b.heading_level {
         return false;
     }
-    if a.structure_key.is_some() || b.structure_key.is_some() {
-        return a.structure_key == b.structure_key;
+    if a.structure_id.is_some() || b.structure_id.is_some() {
+        return a.structure_id == b.structure_id;
     }
     numbered_level(&first.text()).is_none()
         && first.baseline > last.baseline
