@@ -28,6 +28,7 @@ mod ocr_rows;
 mod ocr_text;
 mod operations;
 mod pdf_io;
+mod png;
 mod reading;
 mod regions;
 mod render;

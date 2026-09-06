@@ -1,6 +1,5 @@
 use crate::{figures::Figure, model::PageEvidence};
 use hayro::{RenderCache, RenderSettings, hayro_interpret::InterpreterSettings, hayro_syntax::Pdf};
-use image::ImageEncoder;
 
 pub fn figures(pdf: &Pdf, evidence: &PageEvidence, figures: &[Figure]) -> Result<Vec<Vec<u8>>, String> {
     if figures.is_empty() {
@@ -48,11 +47,7 @@ pub fn figures(pdf: &Pdf, evidence: &PageEvidence, figures: &[Figure]) -> Result
             let start = (y * width as usize + x0) * 4;
             crop.extend_from_slice(&pixels[start..start + (x1 - x0) * 4]);
         }
-        let mut png = Vec::new();
-        image::codecs::png::PngEncoder::new(&mut png)
-            .write_image(&crop, (x1 - x0) as u32, (y1 - y0) as u32, image::ExtendedColorType::Rgba8)
-            .map_err(|e| format!("render: PNG encoding: {e}"))?;
-        output.push(png);
+        output.push(crate::png::encode(&crop, (x1 - x0) as u32, (y1 - y0) as u32)?);
     }
     Ok(output)
 }
