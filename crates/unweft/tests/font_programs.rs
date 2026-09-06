@@ -64,3 +64,35 @@ fn anonymous_symbolic_font_keeps_original_outline_instead_of_guessing_unicode() 
     assert!(result.html.contains("<path fill=\"currentColor\" d=\"M"));
     assert!(result.diagnostics.iter().any(|d| d.code == "glyph-outline"));
 }
+
+#[test]
+fn embedded_cid_cff_preserves_an_unmapped_original_glyph() {
+    use skrifa::MetadataProvider;
+    let otf = include_bytes!("../data/NotoSansCJKsc-Regular.otf");
+    let gid = skrifa::FontRef::new(otf).unwrap().charmap().map('A').unwrap().to_u32();
+    let count = u16::from_be_bytes(otf[4..6].try_into().unwrap()) as usize;
+    let record = otf[12..12 + count * 16].chunks_exact(16).find(|r| &r[..4] == b"CFF ").unwrap();
+    let offset = u32::from_be_bytes(record[8..12].try_into().unwrap()) as usize;
+    let length = u32::from_be_bytes(record[12..16].try_into().unwrap()) as usize;
+    let mut doc = Document::load_mem(&fixture(false, false)).unwrap();
+    let file =
+        doc.add_object(Stream::new(dictionary! {"Subtype"=>"CIDFontType0C"}, otf[offset..offset + length].to_vec()));
+    let descriptor = doc.add_object(
+        dictionary! {"Type"=>"FontDescriptor", "FontName"=>"NotoSansCJKsc-Regular", "Flags"=>4, "FontFile3"=>file},
+    );
+    let descendant = doc.add_object(dictionary! {"Type"=>"Font", "Subtype"=>"CIDFontType0", "BaseFont"=>"NotoSansCJKsc-Regular", "FontDescriptor"=>descriptor,
+        "CIDSystemInfo"=>dictionary! {"Registry"=>Object::string_literal("Adobe"), "Ordering"=>Object::string_literal("Identity"), "Supplement"=>0}, "DW"=>1000});
+    let font = doc.add_object(dictionary! {"Type"=>"Font", "Subtype"=>"Type0", "BaseFont"=>"NotoSansCJKsc-Regular", "Encoding"=>"Identity-H", "DescendantFonts"=>vec![descendant.into()]});
+    let stream =
+        doc.add_object(Stream::new(dictionary! {}, format!("BT /F 12 Tf 50 700 Td <{gid:04x}> Tj ET").into_bytes()));
+    let page = doc.get_pages()[&1];
+    let page = doc.get_dictionary_mut(page).unwrap();
+    page.set("Contents", stream);
+    page.set("Resources", dictionary! {"Font"=>dictionary! {"F"=>font}});
+    let mut bytes = Vec::new();
+    doc.save_to(&mut bytes).unwrap();
+    let result = unweft::extract_document(&bytes, None).unwrap();
+    let glyph = &result.pages[0].glyphs[0];
+    assert!(glyph.outline.as_ref().is_some_and(|o| !o.path.is_empty()));
+    assert!(glyph.ink.is_some_and(|r| r.width() > 0.0 && r.height() > 0.0));
+}

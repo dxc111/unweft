@@ -15,10 +15,14 @@ use std::{collections::HashMap, sync::Arc};
 pub enum Outlines {
     Type1(Box<Type1Font>, HashMap<String, GlyphId>),
     TrueType(Arc<Vec<u8>>),
+    Cff(Arc<Vec<u8>>),
 }
 
 impl Outlines {
     pub fn read(doc: &Document, font: &Dictionary, composite: bool) -> Option<Self> {
+        if let Some(data) = font_program::cff(doc, font) {
+            return Some(Self::Cff(Arc::new(data)));
+        }
         if composite {
             let descriptor = resolve(doc, font.get(b"FontDescriptor").ok()?).ok()?.as_dict().ok()?;
             let stream = resolve(doc, descriptor.get(b"FontFile2").ok()?).ok()?.as_stream().ok()?;
@@ -63,6 +67,21 @@ impl Outlines {
                     .get(GlyphId::new(gid))?
                     .draw(DrawSettings::unhinted(Size::new(1000.0), LocationRef::default()), &mut pen)
                     .ok()?;
+            }
+            Self::Cff(data) => {
+                use read_fonts::ps::{cff::CffFontRef, string::Sid};
+                let font = CffFontRef::new(data, 0, None).ok()?;
+                let charset = font.charset()?;
+                let glyph = if font.is_cid() {
+                    charset.glyph_id(Sid::new(u16::try_from(gid).ok()?)).ok()?
+                } else {
+                    charset
+                        .iter()
+                        .find_map(|(g, s)| (font.string(s)? == name.as_bytes()).then_some(g))
+                        .or_else(|| font.encoding()?.map(u8::try_from(gid).ok()?))?
+                };
+                let subfont = font.subfont(font.subfont_index(glyph)?, &[]).ok()?;
+                font.draw(&subfont, glyph, &[], Some(1000.0), &mut pen).ok()?;
             }
         }
         (!pen.too_large).then_some(pen)

@@ -12,9 +12,35 @@ pub fn type1(doc: &Document, font: &Dictionary) -> Option<Type1Font> {
 }
 
 pub fn names(doc: &Document, font: &Dictionary) -> Option<Vec<String>> {
-    let font = type1(doc, font)?;
+    if let Some(font) = type1(doc, font) {
+        let encoding = font.encoding()?;
+        return Some((0..=255).map(|code| encoding.glyph_name(code).unwrap_or("").into()).collect());
+    }
+    let data = cff(doc, font)?;
+    let font = read_fonts::ps::cff::CffFontRef::new(&data, 0, None).ok()?;
     let encoding = font.encoding()?;
-    Some((0..=255).map(|code| encoding.glyph_name(code).unwrap_or("").into()).collect())
+    let charset = font.charset()?;
+    Some(
+        (0..=255)
+            .map(|code| {
+                encoding
+                    .map(code)
+                    .and_then(|gid| charset.iter().find(|(g, _)| *g == gid))
+                    .and_then(|(_, sid)| font.string(sid))
+                    .and_then(|s| std::str::from_utf8(s).ok())
+                    .unwrap_or("")
+                    .into()
+            })
+            .collect(),
+    )
+}
+
+pub fn cff(doc: &Document, font: &Dictionary) -> Option<Vec<u8>> {
+    let descriptor = resolve(doc, font.get(b"FontDescriptor").ok()?).ok()?.as_dict().ok()?;
+    let stream = resolve(doc, descriptor.get(b"FontFile3").ok()?).ok()?.as_stream().ok()?;
+    let data = stream.get_plain_content_with_limit(MAX_STREAM).ok()?;
+    read_fonts::ps::cff::CffFontRef::new(&data, 0, None).ok()?;
+    Some(data)
 }
 
 /// Recover Unicode from a verified embedded TrueType cmap, never from CID values.
