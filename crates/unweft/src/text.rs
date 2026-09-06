@@ -16,10 +16,20 @@ impl Extractor<'_> {
             let width = font.widths.get(decoded.cid) / 1000.0 * self.state.size;
             let spacing = self.state.char_space
                 + if decoded.bytes == 1 && decoded.code == 32 { self.state.word_space } else { 0.0 };
-            let advance = (width + spacing) * self.state.horizontal;
-            let transform = self.state.ctm.concat(self.text_matrix);
+            let (dx, dy, offset_x, offset_y) = if font.vertical {
+                let [advance, x, y] = font.widths.vertical(decoded.cid);
+                (
+                    0.0,
+                    advance / 1000.0 * self.state.size + spacing,
+                    -x / 1000.0 * self.state.size * self.state.horizontal,
+                    -y / 1000.0 * self.state.size,
+                )
+            } else {
+                ((width + spacing) * self.state.horizontal, 0.0, 0.0, 0.0)
+            };
+            let transform = self.state.ctm.concat(self.text_matrix.translate(offset_x, offset_y));
             let origin = transform.point(0.0, self.state.rise);
-            let end = transform.point(advance, self.state.rise);
+            let end = transform.point(dx, dy + self.state.rise);
             if (end.y - origin.y).abs() > (end.x - origin.x).abs() * 0.2 || end.x < origin.x {
                 self.warn(
                     "layout",
@@ -96,7 +106,7 @@ impl Extractor<'_> {
                     outline: decoded.outline,
                 });
             }
-            self.text_matrix = self.text_matrix.translate(advance, 0.0);
+            self.text_matrix = self.text_matrix.translate(dx, dy);
             offset += decoded.bytes;
         }
         Ok(())

@@ -42,9 +42,6 @@ impl<'a> Extractor<'a> {
         }
         let dict = pdf_io::resolve(self.doc, object)?.as_dict().map_err(|e| e.to_string())?;
         let font = Rc::new(Font::read(self.doc, dict)?);
-        if font.vertical {
-            return Err("text: vertical writing is not supported yet".into());
-        }
         if font.widths.approximate {
             self.warn("text", "estimated-widths", "Font widths are estimated; inspect spacing and reading order.");
         }

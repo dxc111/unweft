@@ -62,6 +62,23 @@ fn identity_cid_is_not_treated_as_unicode() {
 }
 
 #[test]
+fn vertical_cid_metrics_and_tj_spacing_follow_the_writing_axis() {
+    let mut descendant = dictionary! {"Type"=>"Font", "Subtype"=>"CIDFontType2", "BaseFont"=>"Unknown",
+    "CIDSystemInfo"=>dictionary! {"Registry"=>Object::string_literal("Adobe"), "Ordering"=>Object::string_literal("Identity"), "Supplement"=>0},
+    "W2"=>vec![1.into(), Object::Array(vec![(-1200).into(),300.into(),900.into()]),3.into(),4.into(),(-900).into(),400.into(),850.into()]};
+    let make_font = |d| dictionary! {"Type"=>"Font", "Subtype"=>"Type0", "BaseFont"=>"Unknown", "Encoding"=>"Identity-V", "DescendantFonts"=>vec![Object::Dictionary(d)]};
+    let bytes = pdf(b"BT /F 10 Tf 200 Tz 20 800 Td [<0001> 100 <00020003>] TJ ET", make_font(descendant.clone()));
+    let evidence = extract_document(&bytes, None).unwrap();
+    let g = &evidence.pages[0].glyphs;
+    assert_eq!(g.len(), 3);
+    assert!((g[0].origin.x - 4.0).abs() < 0.01 && (g[0].origin.y - 29.0).abs() < 0.01);
+    assert!((g[1].origin.y - 41.8).abs() < 0.01);
+    assert_eq!((g[0].advance.y, g[2].advance.y), (12.0, 9.0));
+    descendant.set("W2", vec![1.into(), Object::Array(vec![100.into()])]);
+    assert!(extract_document(&pdf(b"BT /F 10 Tf <0001> Tj ET", make_font(descendant)), None).is_err());
+}
+
+#[test]
 fn malformed_state_is_a_failure() {
     assert!(extract_document(&pdf(b"Q", standard()), None).is_err());
     let result = extract_document(&pdf(b"q", standard()), None).unwrap();

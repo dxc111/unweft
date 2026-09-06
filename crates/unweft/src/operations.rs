@@ -61,8 +61,12 @@ impl Extractor<'_> {
                     if let Ok(bytes) = value.as_str() {
                         self.show(bytes, source, index)?;
                     } else {
-                        let offset = -pdf_io::number(value)? / 1000.0 * self.state.size * self.state.horizontal;
-                        self.text_matrix = self.text_matrix.translate(offset, 0.0);
+                        let offset = -pdf_io::number(value)? / 1000.0 * self.state.size;
+                        self.text_matrix = if self.state.font.as_ref().is_some_and(|f| f.vertical) {
+                            self.text_matrix.translate(0.0, offset)
+                        } else {
+                            self.text_matrix.translate(offset * self.state.horizontal, 0.0)
+                        };
                     }
                 }
             }
