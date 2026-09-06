@@ -7,8 +7,29 @@ export interface ConversionResult {
 }
 export interface ConversionOptions {
   password?: string; signal?: AbortSignal;
+  limits?: ResourceLimits;
+  /** 公式在最大 28px 正文字号下的像素密度，1–6，默认 3。 */
+  mathPixelRatio?: number;
   reading?: ReadingOptions;
   onProgress?: (progress: { page: number; total: number; stage: string }) => void;
+}
+/** 字节配额不代表实际峰值内存；null 表示不设页数/字形/图片数量配额。 */
+export interface ResourceLimits {
+  /** 默认 128 MiB。 */
+  maxInputBytes?: number;
+  /** 默认 256 MiB。 */
+  maxPngBytes?: number;
+  /** 默认 512 MiB。 */
+  maxHtmlBytes?: number;
+  /** 单公式像素预算，默认 1600 万。 */
+  maxFormulaPixels?: number;
+  /** 包括软蒙版，默认单图 3200 万像素；显式提高前需验证目标设备内存。 */
+  maxDecodedImagePixels?: number;
+  /** 默认每页绘制图像累计 6400 万像素。 */
+  maxPageImagePixels?: number;
+  maxPages?: number | null;
+  maxGlyphs?: number | null;
+  maxFigures?: number | null;
 }
 export function convertPdf(bytes: Uint8Array, options?: ConversionOptions): Promise<ConversionResult>;
 
@@ -28,4 +49,4 @@ export interface ReadingOptions {
   hideRunning?: boolean;
 }
 /** 仅调整 v1 转换输出的阅读格式，不用于清洗任意 HTML。 */
-export function formatHtml(html: string, options?: ReadingOptions): Promise<string>;
+export function formatHtml(html: string, options?: ReadingOptions, resources?: { limits?: ResourceLimits; signal?: AbortSignal }): Promise<string>;

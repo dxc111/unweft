@@ -1,19 +1,17 @@
 /** A dedicated Worker owns one pure Rust WASM heap per conversion. */
-export function convertPdf(bytes, { password, reading, signal, onProgress } = {}) {
+export function convertPdf(bytes, { password, reading, limits, mathPixelRatio, signal, onProgress } = {}) {
   if (!(bytes instanceof Uint8Array)) return Promise.reject(new TypeError('Expected Uint8Array PDF bytes.'));
-  if (bytes.byteLength > 64 * 1024 * 1024) return Promise.reject(new Error('PDF exceeds the 64 MiB input limit.'));
   if (signal?.aborted) return Promise.reject(new DOMException('Conversion cancelled.', 'AbortError'));
   let copy;
   try { copy = bytes.slice().buffer; }
   catch (error) { return Promise.reject(error); }
-  return request({ bytes: copy, password, reading }, { signal, onProgress });
+  return request({ bytes: copy, password, reading, limits, mathPixelRatio }, { signal, onProgress });
 }
 
 /** Apply reading styles to converter-produced HTML without reopening the PDF. */
-export function formatHtml(html, options = {}) {
+export function formatHtml(html, options = {}, { limits, signal } = {}) {
   if (typeof html !== 'string') return Promise.reject(new TypeError('Expected converted HTML text.'));
-  if (html.length > 48 * 1024 * 1024) return Promise.reject(new Error('HTML exceeds 48 MiB.'));
-  return request({ type: 'format', html, options });
+  return request({ type: 'format', html, options, limits }, { signal });
 }
 
 function request(payload, { signal, onProgress } = {}) {
