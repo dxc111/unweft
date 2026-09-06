@@ -159,9 +159,21 @@ impl Conversion {
         // Release the PDF object graph before allocating the exported HTML.
         drop(self.document);
         self.blocks = crate::document_layout::finish(self.blocks, &self.page_heights);
+        let words = self
+            .blocks
+            .iter()
+            .flat_map(|b| &b.lines)
+            .flat_map(|l| {
+                l.text()
+                    .split(|c: char| !c.is_ascii_alphabetic() && c != '-')
+                    .filter(|w| w.len() > 2 && !w.ends_with('-'))
+                    .map(str::to_lowercase)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
         for block in &mut self.blocks {
             block.source_regions = crate::reading_order::source_regions(block);
-            block.content = crate::normalize::lines(&block.lines);
+            block.content = crate::normalize::with_words(&block.lines, &words);
             block.caption_content = crate::normalize::lines(&block.caption);
         }
         let html = html::document(&self.blocks, &self.images, &self.limits)?;
