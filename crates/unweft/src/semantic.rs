@@ -19,6 +19,7 @@ pub struct Block {
     pub caption_content: Vec<lines::Span>,
     pub structure_key: Option<usize>,
     pub structure_id: Option<String>,
+    pub source_regions: Vec<crate::model::SourceRegion>,
     pub table: Option<crate::tables::Table>,
     pub heading_level: Option<u8>,
     pub running: Option<&'static str>,
@@ -74,6 +75,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             caption_content: Vec::new(),
             structure_key: None,
             structure_id: None,
+            source_regions: Vec::new(),
             table: Some(table),
             heading_level: None,
             running: None,
@@ -172,6 +174,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             caption_content: Vec::new(),
             structure_key: None,
             structure_id: None,
+            source_regions: Vec::new(),
             table: None,
             heading_level: None,
             running: None,
@@ -225,6 +228,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             caption_content: Vec::new(),
             structure_key: tag.map(|tag| tag.order),
             structure_id: tag.filter(|tag| tag.role != "Span").map(|tag| tag.element.clone()),
+            source_regions: Vec::new(),
             table: None,
             heading_level: tag
                 .and_then(|tag| tag.role.strip_prefix('H')?.parse::<u8>().ok())
@@ -237,23 +241,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
         blocks.iter().filter(|b| b.kind == "reference" || b.kind == "margin").cloned().collect();
     blocks.retain(|b| b.kind != "reference" && b.kind != "margin");
     let mut order = regions::order(&blocks.iter().map(|b| b.rect).collect::<Vec<_>>());
-    if !page.structure.is_empty() {
-        if references.is_empty() && blocks.iter().all(|b| b.structure_key.is_some()) {
-            order.sort_by_key(|&i| blocks[i].structure_key);
-        } else {
-            for block in &mut blocks {
-                block.structure_key = None;
-            }
-            diagnostics.push(Diagnostic {
-                page: Some(page.page),
-                stage: "layout",
-                code: "structure-block-fallback",
-                message:
-                    "Mixed tags or figure regions prevent complete structural ordering; geometric order is retained."
-                        .into(),
-            });
-        }
-    }
+    crate::reading_order::apply_structure(&mut order, &blocks);
     let mut merged: Vec<Block> = Vec::new();
     for index in order {
         let block = &blocks[index];

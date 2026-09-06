@@ -33,6 +33,7 @@ mod path;
 mod pdf_io;
 mod png;
 mod reading;
+mod reading_order;
 mod regions;
 mod render;
 mod render_math;

@@ -167,6 +167,12 @@ pub struct PageEvidence {
     pub structure: std::collections::HashMap<i64, StructureTag>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct SourceRegion {
+    pub page: usize,
+    pub rect: Rect,
+}
+
 impl PageEvidence {
     pub fn rulings(&self) -> Vec<Rect> {
         self.segments

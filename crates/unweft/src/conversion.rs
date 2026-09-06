@@ -160,6 +160,7 @@ impl Conversion {
         drop(self.document);
         self.blocks = crate::document_layout::finish(self.blocks, &self.page_heights);
         for block in &mut self.blocks {
+            block.source_regions = crate::reading_order::source_regions(block);
             block.content = crate::normalize::lines(&block.lines);
             block.caption_content = crate::normalize::lines(&block.caption);
         }
