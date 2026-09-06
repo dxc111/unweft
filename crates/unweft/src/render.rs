@@ -8,7 +8,7 @@ pub fn figures(pdf: &Pdf, evidence: &PageEvidence, figures: &[Figure]) -> Result
     if figures.len() > 128 {
         return Err("render: more than 128 figure regions on one page".into());
     }
-    let page = pdf.pages().get(evidence.page).ok_or("render: page count differs between parsers")?;
+    let page = pdf.pages().first().ok_or("render: missing page-local viewport")?;
     // Math benefits from finer strokes at reading size; retain the existing canvas budget.
     let requested_scale: f32 = if figures.iter().any(|f| f.math) { 3.2 } else { 1.6 };
     let scale = requested_scale.min((4_000_000.0 / (evidence.width * evidence.height)).sqrt());

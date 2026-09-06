@@ -4,7 +4,6 @@ use crate::{
     open_document, render,
     semantic::{self, Block},
 };
-use hayro::hayro_syntax::Pdf;
 use lopdf::{Document, ObjectId};
 use serde::Serialize;
 
@@ -21,7 +20,6 @@ pub struct ResultDocument {
 
 pub struct Conversion {
     document: Document,
-    pdf: Option<Pdf>,
     pages: Vec<ObjectId>,
     next: usize,
     blocks: Vec<Block>,
@@ -45,7 +43,6 @@ impl Conversion {
         let pages = document.get_pages().into_values().collect();
         Ok(Self {
             document,
-            pdf: None,
             pages,
             next: 0,
             blocks: Vec::new(),
@@ -75,16 +72,13 @@ impl Conversion {
             if base + layout.figures.len() > 500 {
                 return Err("render: document exceeds 500 figures".into());
             }
-            if self.pdf.is_none() {
-                // Render the same resolved, decrypted objects used for extraction.
-                // Reopening the producer bytes can silently decode a different stream.
-                let mut source = Vec::new();
-                self.document.save_to(&mut source).map_err(|e| format!("render-source: {e}"))?;
-                self.pdf = Some(Pdf::new(std::sync::Arc::new(source)).map_err(|e| format!("render-load: {e:?}"))?);
+            let rect = crate::model::Rect { left: 0.0, top: 0.0, right: page.width, bottom: page.height };
+            let pdf = crate::render_region::viewports(&self.document, id, &[rect])?;
+            if base == 0 {
                 self.diagnostics.push(Diagnostic{page:None,stage:"render",code:"experimental-renderer",
                     message:"Pure Rust figure rendering needs visual inspection for font substitution, masks, blending and knockout groups.".into()});
             }
-            for png in render::figures(self.pdf.as_ref().unwrap(), &page, &layout.figures)? {
+            for png in render::figures(&pdf, &page, &layout.figures)? {
                 self.image_bytes += png.len();
                 if self.image_bytes > 24 * 1024 * 1024 {
                     return Err("render: PNG output exceeds 24 MiB".into());
@@ -112,6 +106,8 @@ impl Conversion {
         if self.next != self.pages.len() {
             return Err("convert: pages remain unprocessed".into());
         }
+        // Release the PDF object graph before allocating the exported HTML.
+        drop(self.document);
         self.blocks = crate::document_layout::finish(self.blocks, &self.page_heights);
         for block in &mut self.blocks {
             block.content = crate::normalize::lines(&block.lines);
