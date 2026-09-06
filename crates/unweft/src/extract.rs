@@ -132,7 +132,13 @@ impl<'a> Extractor<'a> {
 
     pub fn visual(&mut self, rect: Rect, kind: &str, object: ObjectId) {
         if let Some(rect) = rect.intersection(self.state.clip) {
-            self.page.visuals.push(Visual { rect, kind: kind.into(), object, paint_order: self.operations });
+            self.page.visuals.push(Visual {
+                rect,
+                kind: kind.into(),
+                object,
+                paint_order: self.operations,
+                filled_rect: false,
+            });
         }
     }
     pub fn check_image(&mut self, dict: &Dictionary) -> Result<(), String> {

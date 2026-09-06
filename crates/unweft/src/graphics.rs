@@ -36,6 +36,7 @@ impl Extractor<'_> {
                         let [a, b, c, d, _, _] = self.state.ctm.0;
                         let width = self.state.line_width.abs() * a.hypot(b).max(c.hypot(d));
                         let padding = if stroke { width.max(0.2) / 2.0 } else { 0.0 };
+                        let before = self.page.visuals.len();
                         self.visual(
                             Rect {
                                 left: rect.left - padding,
@@ -46,6 +47,13 @@ impl Extractor<'_> {
                             "path",
                             source,
                         );
+                        if !stroke
+                            && path.segments.len() == 4
+                            && path.segments.iter().all(|s| s.ruling().is_some())
+                            && self.page.visuals.len() > before
+                        {
+                            self.page.visuals[before].filled_rect = true;
+                        }
                         if stroke {
                             for mut segment in path.segments {
                                 segment.width = width;

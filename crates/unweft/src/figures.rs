@@ -24,6 +24,9 @@ fn detect_regions(page: &PageEvidence, lines: &[Line], labels: bool) -> Vec<Figu
     let mut groups: Vec<Rect> = Vec::new();
     for visual in &page.visuals {
         let rect = visual.rect;
+        if visual.filled_rect && text_background(rect, page, lines) {
+            continue;
+        }
         // A page-filling painted background does not turn all body text into a figure.
         if visual.kind == "path" && rect.width() > page.width * 0.9 && rect.height() > page.height * 0.9 {
             continue;
@@ -148,6 +151,31 @@ fn detect_regions(page: &PageEvidence, lines: &[Line], labels: bool) -> Vec<Figu
         math: false,
     }));
     figures
+}
+
+fn text_background(rect: Rect, page: &PageEvidence, lines: &[Line]) -> bool {
+    lines.iter().any(|line| {
+        if rect.height() > line.size * 1.6
+            || rect.width() < line.size * 2.0
+            || line.rect.top < rect.top - line.size * 0.5
+            || line.rect.bottom > rect.bottom + line.size * 0.5
+            || !(line.rect.width() > rect.width() * 1.5
+                || crate::structure::line_tag(page, line).is_some_and(|tag| tag.role == "P"))
+        {
+            return false;
+        }
+        let glyphs: Vec<_> = line
+            .spans
+            .iter()
+            .flat_map(|s| &s.glyphs)
+            .map(|&i| &page.glyphs[i])
+            .filter(|g| {
+                g.rect.left >= rect.left - 1.0 && g.rect.right <= rect.right + 1.0 && !g.output_text().trim().is_empty()
+            })
+            .collect();
+        glyphs.len() >= 3
+            && glyphs.iter().map(|g| g.rect).reduce(Rect::union).is_some_and(|r| r.width() > rect.width() * 0.85)
+    })
 }
 
 pub fn horizontal_overlap(a: Rect, b: Rect) -> f32 {

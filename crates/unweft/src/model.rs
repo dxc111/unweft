@@ -130,6 +130,7 @@ pub struct Visual {
     pub kind: String,
     pub object: (u32, u16),
     pub paint_order: usize,
+    pub filled_rect: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -168,6 +169,14 @@ pub struct PageEvidence {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct StructureTag {
+    pub order: usize,
+    pub element: String,
+    pub role: String,
+    pub page_object: (u32, u16),
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct SourceRegion {
     pub page: usize,
     pub rect: Rect,
@@ -186,14 +195,6 @@ impl PageEvidence {
             )
             .collect()
     }
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct StructureTag {
-    pub order: usize,
-    pub element: String,
-    pub role: String,
-    pub page_object: (u32, u16),
 }
 
 #[derive(Clone, Debug, Serialize)]
