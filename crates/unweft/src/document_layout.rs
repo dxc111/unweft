@@ -21,6 +21,7 @@ pub fn edge(block: &Block, height: f32) -> Option<&'static str> {
 }
 
 pub fn finish(mut blocks: Vec<Block>, heights: &[f32]) -> Vec<Block> {
+    crate::headings::front_matter(&mut blocks);
     let body_sizes = body_sizes(&blocks, heights.len());
     let mut groups: HashMap<(&str, String), Vec<usize>> = HashMap::new();
     for (i, block) in blocks.iter().enumerate() {

@@ -116,9 +116,10 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLi
                     _ => "p",
                 };
                 html.push_str(&format!(
-                    "<{tag} data-page=\"{}\" data-end-page=\"{}\"{}>",
+                    "<{tag} data-page=\"{}\" data-end-page=\"{}\" data-role=\"{}\"{}>",
                     block.page + 1,
                     block.end_page + 1,
+                    block.kind,
                     block.running.map(|side| format!(" data-running=\"{side}\"")).unwrap_or_default()
                 ));
                 let mut content = block.content.clone();
