@@ -14,8 +14,8 @@ Unweft 在本地将 PDF 转换为可重排、便于阅读的 HTML。名称取“
 
 ```sh
 rustup target add wasm32-unknown-unknown
-npm run test:rust
-npm run build:rust
+npm test
+npm run build
 npm run dev
 ```
 
@@ -50,7 +50,7 @@ const html = await formatHtml(result.html, {
 将 `pure-converter.js`、`pure-worker.js`、`pure-converter.d.ts` 和 `pure-pkg/` 一起分发，并保留相对路径。通过应用的本地资源源站提供这些文件，设置正确的 JavaScript 和 WASM MIME 类型。转换算法全部由 Rust 实现；JavaScript 负责字节数据、Worker、进度和取消。
 输入缓冲区始终由调用方持有，每次运行独立创建并释放一个 Worker。接入目标为当前版本的浏览器和 WebView，使用模块不要求安装特定的 Capacitor 或 Electron 包。真机、应用打包和复杂版式质量仍需分别验收。
 
-执行 `npm run build:rust` 后，运行 `python3 scripts/package-rust.py`，生成包含接入文件、第三方声明和 SHA-256 哈希的
+执行 `npm run build` 后，运行 `python3 scripts/package-rust.py`，生成包含接入文件、第三方声明和 SHA-256 哈希的
 [`output/unweft/unweft-wasm.zip`](output/unweft/unweft-wasm.zip)。Rust crate 和命令行工具均命名为
 `unweft`，生成的 WASM 入口为 `pure-pkg/unweft.js`。命令行调用方式为
 `cargo run --manifest-path crates/unweft/Cargo.toml -- input.pdf output.html`。
@@ -66,15 +66,15 @@ const html = await formatHtml(result.html, {
 
 ```sh
 rustup target add wasm32-unknown-unknown
-npm run setup
+npm run setup:pdfium
 npm run fixture
-npm run build
+npm run build:pdfium
 npm run dev
 ```
 
 打开[旧原型演示页面](http://127.0.0.1:4173)，选择 PDF，或点击 **Try sample**（试用示例）。转换在 Worker 中运行，文档不会上传。下载的 HTML 自带 CSS 和 PNG 图片，可脱离转换器独立打开。
 
-`npm run setup` 下载 PDFium 7902 并校验 SHA-256。使用已下载的压缩包时，设置 `PDFIUM_ARCHIVE=/absolute/path/wasm.tgz`。此后的转换仅访问应用本地资源，不需要其他网络请求。
+`npm run setup:pdfium` 下载 PDFium 7902 并校验 SHA-256。使用已下载的压缩包时，设置 `PDFIUM_ARCHIVE=/absolute/path/wasm.tgz`。此后的转换仅访问应用本地资源，不需要其他网络请求。
 
 ## 旧原型的 JavaScript / TypeScript 接口
 
@@ -113,7 +113,7 @@ Capacitor 应通过文件适配层获取 PDF 字节，再调用共享接口。El
 - PDFium 运行时：[pdfium-lib 7902 版本](https://github.com/paulocoutinhox/pdfium-lib/releases/tag/7902)，使用 Rust 桥接层支持的 `pdfium_7881` API 定义。两个 WASM 模块分别编译，在运行时连接。
 - PDFium 压缩包 SHA-256：`153871da7e958a9440c84648eb45ddd9ad603efda9fcd8f021766dba5a9157a2`。
 - `Cargo.lock` 固定 Rust 依赖。`web/pkg/` 和 `web/vendor/` 是生成产物。无需安装 npm 依赖，运行时也不依赖 CDN。
-- `npm test` 运行 Rust 行为测试。`npm run fixture` 生成确定性的 PDF 样本，用于样式、阅读顺序、中文、页面旋转和背景文字验收。
+- `npm run test:pdfium` 运行 Rust 行为测试。`npm run fixture` 生成确定性的 PDF 样本，用于样式、阅读顺序、中文、页面旋转和背景文字验收。
 
 已验证的构建、浏览器检查、输出大小和剩余接入工作见[验证结果](docs/wasm-validation.md)。
 

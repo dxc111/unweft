@@ -5,12 +5,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "setup": "node scripts/setup-pdfium.mjs",
-    "build": "wasm-pack build --target no-modules --out-dir web/pkg --release -- --locked",
+    "build": "wasm-pack build crates/unweft --target web --out-dir ../../web/pure-pkg --release -- --locked && node scripts/rust-notices.mjs",
     "dev": "node scripts/serve.mjs",
     "fixture": "node scripts/make-fixture.mjs",
-    "test": "cargo test --locked",
-    "build:rust": "wasm-pack build crates/unweft --target web --out-dir ../../web/pure-pkg --release -- --locked && node scripts/rust-notices.mjs",
-    "test:rust": "cargo test --manifest-path crates/unweft/Cargo.toml --locked"
+    "test": "cargo test --manifest-path crates/unweft/Cargo.toml --locked",
+    "build:rust": "npm run build",
+    "test:rust": "npm test",
+    "setup:pdfium": "node scripts/setup-pdfium.mjs",
+    "build:pdfium": "wasm-pack build --target no-modules --out-dir web/pkg --release -- --locked",
+    "test:pdfium": "cargo test --locked"
   }
 }
