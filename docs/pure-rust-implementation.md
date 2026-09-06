@@ -1,3 +1,5 @@
+> 2026-09-06 后续更新：容量、高清公式和结构修复的当前状态见 [顺序修复与验收](ordered-fixes.md)。下文保留早期构建和限制的历史记录。
+
 # 纯 Rust WASM 实现与验收
 
 后续 下载目录样本缺陷修复和最新构建验收见 [修复记录](pure-rust-fixes.md)。本文下方的测试数量、哈希和限制描述保留为最初实现批次的历史记录。
@@ -82,4 +84,4 @@ python3 scripts/validate-rust-corpus.py --output output/pure-rust-migration/fina
 可直接引入的打包产物：`output/pure-rust-migration/pdf2html-rust-wasm.zip`。
 运行 `python3 scripts/package-rust.py` 可按当前构建重新打包。包内有逐文件 SHA-256 清单与第三方许可。
 原型旧核心和两份旧 WASM 的 20 个相关文件哈希保持不变，固定基线的全部快照完整。
-新入口没有 PDFium 回退；旧默认入口仍作为基线保留，尚未宣告完成生产替换或两端设备验收。
+新入口没有 PDFium 回退；旧入口仍作为基线保留；默认 npm build/test 已切换到纯 Rust，尚未宣告完成生产替换或两端设备验收。
