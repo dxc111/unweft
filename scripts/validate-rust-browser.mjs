@@ -10,8 +10,10 @@ const selected = process.argv[3] ? process.argv[3].split(',') : undefined;
 const cli = process.env.PLAYWRIGHT_CLI;
 if (!cli) throw new Error('Set PLAYWRIGHT_CLI to the installed @playwright/cli/playwright-cli.js path.');
 const conversionTimeout = Number(process.env.RUST_BROWSER_TIMEOUT_MS || 120000);
-if (!Number.isInteger(conversionTimeout) || conversionTimeout < 1000 || conversionTimeout > 600000) throw new Error('Invalid RUST_BROWSER_TIMEOUT_MS');
+if (!Number.isInteger(conversionTimeout) || conversionTimeout < 1000 || conversionTimeout > 1800000) throw new Error('Invalid RUST_BROWSER_TIMEOUT_MS');
 const session = process.env.PLAYWRIGHT_SESSION;
+const url = process.env.RUST_BROWSER_URL || 'http://127.0.0.1:4173/pure.html';
+const limits = process.env.RUST_LIMITS_FILE ? JSON.parse(await readFile(process.env.RUST_LIMITS_FILE, 'utf8')) : undefined;
 function command(args) {
   return new Promise((resolve, reject) => {
     if (session) args = [`-s=${session}`, ...args];
@@ -27,8 +29,8 @@ function command(args) {
     child.on('error', reject);
   });
 }
-await command(['open', 'http://127.0.0.1:4173/pure.html']);
-const wasm = await readFile('web/pure-pkg/unweft_bg.wasm');
+await command(['open', url]);
+const wasm = await readFile(process.env.RUST_WASM_FILE || 'web/pure-pkg/unweft_bg.wasm');
 await writeFile(`${output}/build.json`, JSON.stringify({ wasmSha256: createHash('sha256').update(wasm).digest('hex'), wasmBytes: wasm.length }));
 const results = [];
 for (const item of inventory) {
@@ -40,12 +42,12 @@ for (const item of inventory) {
       const bytes = new Uint8Array(await document.querySelector('#file').files[0].arrayBuffer());
       const started=performance.now();
       const controller=new AbortController();
+      let progress;
       const timer=setTimeout(()=>controller.abort(),${conversionTimeout});
       try {
-        const result=await convertPdf(bytes,{signal:controller.signal});
+        const result=await convertPdf(bytes,{signal:controller.signal,limits:${JSON.stringify(limits)},onProgress:p=>{progress=p}});
         window.__acceptanceHtml = result.html;
         const doc=new DOMParser().parseFromString(result.html,'text/html');
-        const paragraphs=[...doc.querySelectorAll('p')].map(p=>p.textContent);
         const text=doc.body.textContent;
         const broken=[...text].filter(c=>c==='\uFFFD').length;
         for (const image of doc.images) {
@@ -60,7 +62,7 @@ for (const item of inventory) {
           captions:[...doc.querySelectorAll('figcaption')].map(p=>p.textContent),
           warnings:result.warnings,diagnostics:result.diagnostics,
           callerBufferBytes:bytes.length};
-      } catch(error) {return {ok:false,error:String(error),seconds:(performance.now()-started)/1000};}
+      } catch(error) {return {ok:false,error:String(error),progress,seconds:(performance.now()-started)/1000};}
       finally {clearTimeout(timer);}
     });
     if (result.ok) {
@@ -80,7 +82,7 @@ for (const item of inventory) {
   let result;
   try { result = JSON.parse(await command(['--raw', 'run-code', '--filename', filename])); }
   catch (error) { result = { ok: false, harnessError: String(error) }; }
-  results.push({ id: item.id, sourcePages: item.pages, ...result });
+  results.push({ id: item.id, sourcePages: item.pages, limits, ...result });
   await writeFile(`${output}/results.json`, JSON.stringify(results, null, 2));
   console.log(item.id, result.ok, result.seconds?.toFixed(2), result.error || `${result.pages} pages / ${result.images} images`);
 }
