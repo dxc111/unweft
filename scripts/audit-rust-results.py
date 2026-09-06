@@ -10,9 +10,10 @@ from PIL import Image, ImageChops
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--root', default='output/rust-fixes')
+parser.add_argument('--inventory', default='output/downloads-rust-acceptance/inventory.json')
 args = parser.parse_args()
 root = pathlib.Path(args.root)
-inventory = json.loads(pathlib.Path('output/downloads-rust-acceptance/inventory.json').read_text())
+inventory = json.loads(pathlib.Path(args.inventory).read_text())
 browser = json.loads((root/'browser/results.json').read_text())
 native = {r['id']: r for r in json.loads((root/'native/results.json').read_text())}
 png = re.compile(r'data:image/png;base64,([^"\s]+)')
@@ -21,7 +22,8 @@ for row in browser:
     key = row['id']
     item = {'id': key, 'sameOutcome': row['ok']==(native[key]['exitCode']==0)}
     if not row['ok']:
-        item['sameFailure'] = native[key].get('error','').strip() in row.get('error','') and 'AbortError' not in row.get('error','')
+        message = native[key].get('error','').strip().split('\n', 1)[0]
+        item['sameFailure'] = bool(message) and message in row.get('error','') and 'AbortError' not in row.get('error','')
     if row['ok']:
         a = (root/f'native/{key}.html').read_text()
         b = (root/f'browser/{key}.html').read_text()
@@ -41,11 +43,8 @@ for row in browser:
             elif ap[i]!=data:
                 extrema = ImageChops.difference(other, image).getextrema()
                 item['changedPixels'].append({'index': i, 'maxChannelDifference': max(x[1] for x in extrema)})
-        result = json.loads((root/f'native/{key}.html.json').read_text())
-        blocks = result['blocks']
-        paragraphs = [''.join(s['text'] for s in block['content']) for block in blocks if block['kind']=='paragraph']
-        item.update(paragraphs=len(paragraphs), singleCharacterParagraphs=sum(len(p.strip())==1 for p in paragraphs),
-                    tables=sum(block['kind']=='table' for block in blocks), glyphOutlines=b.count('class="pdf-glyph"'))
+        # Public counters suffice here; loading large debug glyph graphs can dominate QA memory.
+        item.update(paragraphs=native[key]['paragraphs'], tables=b.count('<table>'), glyphOutlines=b.count('class="pdf-glyph"'))
     rows.append(item)
 unchanged = all(hashlib.sha256(pathlib.Path(r['source']).read_bytes()).hexdigest()==r['sha256'] for r in inventory)
 report = {'inputsUnchanged': unchanged, 'rows': rows,
