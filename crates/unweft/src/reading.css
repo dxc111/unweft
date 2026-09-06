@@ -18,13 +18,18 @@ h5,h6{font-size:calc(1em * var(--heading-scale))}
 figure{margin:1.4em 0;max-width:100%;break-inside:avoid}
 img{display:block;max-width:100%;height:auto;margin-inline:auto}
 figcaption{font-size:var(--caption-font);line-height:1.6;color:#525252;margin-top:.65em;text-align:start}
+caption{font-size:var(--caption-font);line-height:1.6;text-align:start;padding-block:0 .65em}
+caption span{font-size:inherit!important}
+[data-role=author],[data-role=affiliation]{text-align:center;line-height:1.6;margin-block:.4em}
+[data-role=affiliation]{font-size:.85em;color:#525252}
 aside{font-size:.85em;line-height:1.6;color:#666;margin:1em 0}
 details{margin:1em 0;font-size:.85em}
 summary{cursor:pointer;min-height:44px;align-content:center}
 .table-scroll{max-width:100%;overflow-x:auto;margin:1.4em 0;overscroll-behavior-inline:contain}
 .table-scroll:focus-visible{outline:2px solid #39729c;outline-offset:3px}
 table{border-collapse:collapse;width:100%;font-size:.9em}
-.table-wide table{min-width:36rem}
+.table-wide table{min-width:48em}
+td{overflow-wrap:normal}
 td{border:1px solid #b8b8b8;padding:.55em .65em;vertical-align:top}
 sup,sub{line-height:0}
 .math-display{max-width:100%;overflow-x:auto;margin:1.2em 0;overscroll-behavior-inline:contain}

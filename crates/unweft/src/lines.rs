@@ -283,7 +283,9 @@ fn make(indices: &[usize], glyphs: &[Glyph]) -> Line {
     if !line.ocr && !line.rotated {
         for span in &mut line.spans {
             let offset = glyphs[span.glyphs[0]].origin.y - line.baseline;
-            if span.style.size < line.size * 0.92 && offset.abs() > line.size * 0.15 {
+            if span.style.size < line.size * 0.92 && offset.abs() > line.size * 0.15
+                || span.style.size < line.size * 0.8 && offset.abs() > line.size * 0.1
+            {
                 span.script = if offset < 0.0 { 1 } else { -1 };
             }
         }

@@ -2,6 +2,7 @@ import { convertPdf, formatHtml } from './pure-converter.js';
 
 const $ = id => document.getElementById(id);
 let controller;
+let formatting;
 let downloadUrl;
 let baseHtml;
 let revision = 0;
@@ -19,10 +20,18 @@ function publish(html) {
   $('download').hidden = false;
   $('reading').hidden = false;
 }
+async function reformat(source, current) {
+  if (current !== revision) return;
+  formatting?.abort();
+  const active = formatting = new AbortController();
+  try { return await formatHtml(source, readingOptions(), { signal: active.signal }); }
+  finally { if (formatting === active) formatting = undefined; }
+}
 async function run(input) {
   if (controller) return;
   controller = new AbortController();
   revision++;
+  formatting?.abort();
   baseHtml = undefined;
   $('reading').disabled = $('html-file').disabled = true;
   $('convert').disabled = $('sample').disabled = true;
@@ -76,7 +85,7 @@ $('reading').addEventListener('change', async () => {
   $('download').hidden = true;
   $('status').textContent = '正在更新阅读格式…';
   try {
-    const html = await formatHtml(baseHtml, readingOptions());
+    const html = await reformat(baseHtml, current);
     if (current !== revision) return;
     publish(html);
     $('status').textContent = '阅读格式已更新，可下载当前 HTML。';
@@ -90,10 +99,11 @@ $('html-file').addEventListener('change', async () => {
   const file = $('html-file').files[0];
   if (!file || controller) return;
   const current = ++revision;
+  formatting?.abort();
+  $('status').textContent = '正在载入 HTML…';
   try {
-    if (file.size > 48 * 1024 * 1024) throw new Error('HTML exceeds 48 MiB.');
     const source = await file.text();
-    const html = await formatHtml(source, readingOptions());
+    const html = await reformat(source, current);
     if (current !== revision) return;
     baseHtml = source;
     publish(html);
