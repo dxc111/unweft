@@ -15,6 +15,7 @@ pub struct Block {
     pub lines: Vec<Line>,
     pub image: Option<usize>,
     pub caption: Vec<Line>,
+    pub visual_text: Vec<Line>,
     pub content: Vec<lines::Span>,
     pub caption_content: Vec<lines::Span>,
     pub structure_key: Option<usize>,
@@ -51,7 +52,6 @@ pub fn page(page: &PageEvidence) -> PageLayout {
         .chain(tables.iter_mut().flat_map(|t| &mut t.rows).flatten().flat_map(|c| &mut c.lines))
         .flat_map(|l| &mut l.spans)
     {
-
         if let Some(math) = &mut span.math {
             math.image += figures.len();
         }
@@ -59,18 +59,35 @@ pub fn page(page: &PageEvidence) -> PageLayout {
     let mut claimed = vec![false; lines.len()];
     let mut blocks = Vec::new();
     let mut diagnostics = Vec::new();
-    for table in tables {
+    let captions = crate::captions::candidates(&lines, true);
+    let assignments = crate::captions::associate(&captions, &tables.iter().map(|t| t.rect).collect::<Vec<_>>(), &lines);
+    for (index, table) in tables.into_iter().enumerate() {
         for &i in &table.claimed {
             claimed[i] = true;
         }
+        let caption: Vec<_> = assignments
+            .iter()
+            .position(|a| *a == Some(index))
+            .map(|i| {
+                captions[i]
+                    .lines
+                    .iter()
+                    .map(|&j| {
+                        claimed[j] = true;
+                        lines[j].clone()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         blocks.push(Block {
             kind: "table",
             page: page.page,
             end_page: page.page,
-            rect: table.rect,
+            rect: caption.iter().fold(table.rect, |r, l| r.union(l.rect)),
             lines: Vec::new(),
             image: None,
-            caption: Vec::new(),
+            caption,
+            visual_text: Vec::new(),
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: None,
@@ -99,50 +116,16 @@ pub fn page(page: &PageEvidence) -> PageLayout {
         diagnostics.push(Diagnostic {page:Some(page.page),stage:"text",code:"ocr-text-layer",message:"Reflow uses the PDF's hidden OCR text. Recognition errors and private-use codes in that source layer require comparison with the page reference.".into()});
     }
     for (index, figure) in figures.iter().enumerate() {
-        let mut captions = Vec::new();
-        if let Some(caption) = figure.caption {
-            claimed[caption] = true;
-            captions.push(lines[caption].clone());
-            if lines[caption].size < body * 0.95 {
-                loop {
-                    let last = captions.last().unwrap();
-                    let next = lines
-                        .iter()
-                        .enumerate()
-                        .filter(|(i, l)| {
-                            !claimed[*i]
-                                && l.baseline > last.baseline
-                                && l.baseline - last.baseline < last.size * 1.5
-                                && (l.rect.left - lines[caption].rect.left).abs() < last.size * 0.5
-                                && (l.size - lines[caption].size).abs() < last.size * 0.06
-                                && !lines::caption(&l.text())
-                        })
-                        .min_by(|(_, a), (_, b)| a.baseline.total_cmp(&b.baseline));
-                    if let Some((i, line)) = next {
-                        claimed[i] = true;
-                        captions.push(line.clone());
-                    } else {
-                        break;
-                    }
-                    if captions.len() >= 12 {
-                        break;
-                    }
-                }
-            } else {
-                diagnostics.push(Diagnostic{page:Some(page.page),stage:"layout",code:"caption-continuation",
-                    message:"Only the numbered caption line is attached; ambiguous following lines remain readable in the body.".into()});
-            }
-        }
-        for (i, line) in lines.iter().enumerate() {
-            if figure.caption.is_some()
-                && figure
-                    .rect
-                    .intersection(line.rect)
-                    .is_some_and(|r| r.width() * r.height() > line.rect.width() * line.rect.height() * 0.95)
-            {
-                // Rasterization preserves these labels; retain their raw glyphs in evidence.
+        let captions: Vec<_> = figure
+            .caption_lines
+            .iter()
+            .map(|&i| {
                 claimed[i] = true;
-            }
+                lines[i].clone()
+            })
+            .collect();
+        for &i in &figure.labels {
+            claimed[i] = true;
         }
         let rect = captions.iter().fold(figure.rect, |r, l| r.union(l.rect));
         let overlapped_characters: usize =
@@ -170,6 +153,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             lines: Vec::new(),
             image: Some(index),
             caption: captions,
+            visual_text: figure.labels.iter().map(|&i| lines[i].clone()).collect(),
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: None,
@@ -224,6 +208,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             lines: vec![line],
             image: math_image,
             caption: Vec::new(),
+            visual_text: Vec::new(),
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: tag.map(|tag| tag.order),
@@ -267,7 +252,13 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             message: "Mathematical regions preserve their source appearance; no LaTeX recognition is performed.".into(),
         });
     }
-    figures.extend(math_regions.into_iter().map(|m| Figure { rect: m.rect, caption: None, caption_lines: Vec::new(), labels: Vec::new(), math: true }));
+    figures.extend(math_regions.into_iter().map(|m| Figure {
+        rect: m.rect,
+        caption: None,
+        caption_lines: Vec::new(),
+        labels: Vec::new(),
+        math: true,
+    }));
     PageLayout { blocks: merged, figures, diagnostics }
 }
 

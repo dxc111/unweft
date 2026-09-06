@@ -46,6 +46,32 @@ fn nearby_body_is_not_consumed_by_caption() {
 }
 
 #[test]
+fn long_text_inside_a_captioned_figure_is_not_repeated_as_body() {
+    let bytes = fixture(&[
+        "0.8 g 50 550 450 150 re f 0 g BT /F 10 Tf 60 670 Td (A long diagram label with enough words to resemble a body sentence.) Tj ET BT /F 10 Tf 50 530 Td (Figure 1. A diagram.) Tj ET BT /F 12 Tf 50 500 Td (This nearby body paragraph stays selectable.) Tj ET",
+    ]);
+    let result = convert(&bytes, None).unwrap();
+    assert!(
+        !result
+            .blocks
+            .iter()
+            .filter(|b| b.kind == "paragraph")
+            .flat_map(|b| &b.content)
+            .any(|s| s.text.contains("long diagram label"))
+    );
+    let figure = result.blocks.iter().find(|b| b.kind == "figure").unwrap();
+    assert!(figure.visual_text.iter().any(|l| l.text().contains("long diagram label")));
+    assert!(
+        result
+            .blocks
+            .iter()
+            .filter(|b| b.kind == "paragraph")
+            .flat_map(|b| &b.content)
+            .any(|s| s.text.contains("stays selectable"))
+    );
+}
+
+#[test]
 fn sentence_period_does_not_forbid_adjacent_page_continuation() {
     let bytes = fixture(&[
         "BT /F 12 Tf 50 70 Td (This sentence ends.) Tj ET",

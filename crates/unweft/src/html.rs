@@ -39,8 +39,14 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLi
             }
             "table" => {
                 let table = block.table.as_ref().ok_or("html: missing table")?;
-                html.push_str(&format!("<div class=\"table-scroll{}\" data-page=\"{}\" role=\"region\" tabindex=\"0\" aria-label=\"Table from page {}\"><table><tbody>",
+                html.push_str(&format!("<div class=\"table-scroll{}\" data-page=\"{}\" role=\"region\" tabindex=\"0\" aria-label=\"Table from page {}\"><table>",
                     if table.columns > 3 { " table-wide" } else { "" }, block.page + 1, block.page + 1));
+                if !block.caption_content.is_empty() {
+                    html.push_str("<caption>");
+                    write_caption(&mut html, block, scale, images)?;
+                    html.push_str("</caption>");
+                }
+                html.push_str("<tbody>");
                 let mut occupied = vec![0; table.columns];
                 for (row_index, row) in table.rows.iter().enumerate() {
                     html.push_str("<tr>");
@@ -76,15 +82,18 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLi
                 if block.kind == "reference" {
                     html.push_str(&format!("<details><summary>Page {} visual reference</summary>", block.page + 1));
                 }
-                html.push_str(&format!(
-                    "<figure data-page=\"{}\"><img alt=\"Figure from page {}\" src=\"data:image/png;base64,{}\">",
-                    block.page + 1,
-                    block.page + 1,
-                    base64::engine::general_purpose::STANDARD.encode(png)
-                ));
+                html.push_str(&format!("<figure data-page=\"{}\"><img alt=\"", block.page + 1));
+                let labels = block.visual_text.iter().map(|l| l.text()).collect::<Vec<_>>().join(" ");
+                escape_into(
+                    &mut html,
+                    &if labels.is_empty() { format!("Figure from page {}", block.page + 1) } else { labels },
+                );
+                html.push_str("\" src=\"data:image/png;base64,");
+                base64::engine::general_purpose::STANDARD.encode_string(png, &mut html);
+                html.push_str("\">");
                 if !block.caption_content.is_empty() {
                     html.push_str("<figcaption>");
-                    write_spans(&mut html, &block.caption_content, scale, images)?;
+                    write_caption(&mut html, block, scale, images)?;
                     html.push_str("</figcaption>");
                 }
                 html.push_str("</figure>\n");
@@ -129,6 +138,21 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLi
     }
     html.push_str("</main></body></html>");
     crate::reading::format_owned(html, &crate::ReadingOptions::default(), limits)
+}
+
+fn write_caption(html: &mut String, block: &Block, scale: f32, images: &[Vec<u8>]) -> Result<(), String> {
+    let mut start = 0;
+    for end in (1..block.caption.len())
+        .filter(|&i| crate::lines::caption(&block.caption[i].text()))
+        .chain(std::iter::once(block.caption.len()))
+    {
+        if start != 0 {
+            html.push_str("<br>");
+        }
+        write_spans(html, &crate::normalize::lines(&block.caption[start..end]), scale, images)?;
+        start = end;
+    }
+    Ok(())
 }
 
 fn write_spans(html: &mut String, spans: &[Span], scale: f32, images: &[Vec<u8>]) -> Result<(), String> {
