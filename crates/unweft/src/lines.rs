@@ -70,9 +70,29 @@ fn form_geometry(page: &PageEvidence, known_gutter: Option<Option<f32>>) -> (Vec
         for index in indices {
             let glyph = &page.glyphs[index];
             let row = rows.iter_mut().rev().take(5).find(|row| {
-                let first = &page.glyphs[row[0]];
+                let first = row
+                    .iter()
+                    .map(|&i| &page.glyphs[i])
+                    .filter(|g| (g.style.size - glyph.style.size).abs() < glyph.style.size * 0.2)
+                    .min_by(|a, b| {
+                        horizontal_distance(a.rect, glyph.rect).total_cmp(&horizontal_distance(b.rect, glyph.rect))
+                    })
+                    .unwrap_or(&page.glyphs[row[0]]);
                 let similar_direction = first.advance.x * glyph.advance.x + first.advance.y * glyph.advance.y >= 0.0;
-                let tolerance = if ocr { body * 0.8 } else { first.style.size.max(glyph.style.size) * 0.6 };
+                // A large heading in another column must not widen a body line's baseline band.
+                let (large, small) = if first.style.size > glyph.style.size { (first, glyph) } else { (glyph, first) };
+                let drop_cap = large.style.size > small.style.size * 2.0
+                    && large.origin.x < small.origin.x
+                    && horizontal_distance(large.rect, small.rect) < small.style.size * 1.5
+                    && large.rect.top < small.rect.bottom
+                    && large.rect.bottom > small.rect.top;
+                let tolerance = if ocr {
+                    body * 0.8
+                } else if drop_cap {
+                    large.style.size * 0.6
+                } else {
+                    small.style.size * 0.6
+                };
                 (first.origin.y - glyph.origin.y).abs() < tolerance && similar_direction
             });
             if let Some(row) = row {
@@ -283,4 +303,8 @@ pub fn caption(text: &str) -> bool {
     ["Fig.", "Figure", "FIG.", "FIGURE", "图", "圖"].iter().any(|p| {
         text.strip_prefix(p).is_some_and(|tail| tail.trim_start().chars().next().is_some_and(|c| c.is_ascii_digit()))
     })
+}
+
+fn horizontal_distance(a: Rect, b: Rect) -> f32 {
+    (a.left - b.right).max(b.left - a.right).max(0.0)
 }

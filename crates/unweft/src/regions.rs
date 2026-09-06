@@ -7,6 +7,39 @@ pub fn order(rectangles: &[Rect]) -> Vec<usize> {
     output
 }
 
+/// Small glyph/label overhangs must not erase a gutter established by body text.
+pub fn order_columns(rects: &[Rect], gutter: Option<f32>) -> Vec<usize> {
+    let Some(gutter) = gutter else { return order(rects) };
+    let mut spanning: Vec<_> =
+        (0..rects.len()).filter(|&i| rects[i].left < gutter - 20.0 && rects[i].right > gutter + 20.0).collect();
+    spanning.sort_by(|&a, &b| rects[a].top.total_cmp(&rects[b].top));
+    let mut pending: Vec<_> = (0..rects.len()).filter(|i| !spanning.contains(i)).collect();
+    let mut out = Vec::new();
+    for barrier in spanning.into_iter().map(Some).chain(std::iter::once(None)) {
+        let mut band = Vec::new();
+        pending.retain(|&i| {
+            if barrier.is_none_or(|b| (rects[i].top + rects[i].bottom) / 2.0 < (rects[b].top + rects[b].bottom) / 2.0) {
+                band.push(i);
+                false
+            } else {
+                true
+            }
+        });
+        for left in [true, false] {
+            visit(
+                band.iter().copied().filter(|&i| ((rects[i].left + rects[i].right) / 2.0 < gutter) == left).collect(),
+                rects,
+                &mut out,
+                0,
+            );
+        }
+        if let Some(i) = barrier {
+            out.push(i);
+        }
+    }
+    out
+}
+
 fn visit(mut ids: Vec<usize>, rects: &[Rect], out: &mut Vec<usize>, depth: usize) {
     if ids.len() < 2 {
         out.extend(ids);
@@ -79,4 +112,21 @@ pub fn gutter(rows: &[Vec<usize>], page: &PageEvidence) -> Option<f32> {
         .max_by_key(|(_, count)| **count)
         .filter(|(_, count)| **count >= 5 && **count * 5 >= eligible)
         .map(|(bin, _)| bin as f32 * 2.0)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn small_overhang_does_not_interleave_columns_around_a_spanning_figure() {
+        let rect = |left, top, right, bottom| super::Rect { left, top, right, bottom };
+        let boxes = [
+            rect(50.0, 10.0, 550.0, 30.0),
+            rect(50.0, 50.0, 292.0, 65.0),
+            rect(308.0, 50.0, 550.0, 65.0),
+            rect(50.0, 70.0, 292.0, 85.0),
+            rect(289.0, 70.0, 550.0, 85.0),
+            rect(50.0, 100.0, 550.0, 180.0),
+        ];
+        assert_eq!(super::order_columns(&boxes, Some(300.0)), [0, 1, 3, 2, 4, 5]);
+    }
 }

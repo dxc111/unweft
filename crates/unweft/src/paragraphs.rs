@@ -49,7 +49,9 @@ pub fn can_join(a: &Block, b: &Block, cross_page: bool) -> bool {
             && first.rect.left - local_left < first.size * 3.0;
     let leading = if first.ocr && last.ocr { 2.4 } else { 1.9 };
     let unfinished = last.text().trim_end().chars().last().is_some_and(|c| !".!?。！？:：;；".contains(c))
-        && first.text().trim_start().chars().next().is_some_and(|c| c.is_ascii_lowercase())
+        && first.text().trim_start().chars().next().is_some_and(|c| {
+            c.is_ascii_lowercase() || lines::cjk(c) && last.text().trim_end().chars().last().is_some_and(lines::cjk)
+        })
         && last.rect.width() > width * 0.65;
     gap > 0.0 && gap < last.size * leading && aligned && (full || unfinished)
 }

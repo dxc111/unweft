@@ -240,7 +240,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
     let references: Vec<Block> =
         blocks.iter().filter(|b| b.kind == "reference" || b.kind == "margin").cloned().collect();
     blocks.retain(|b| b.kind != "reference" && b.kind != "margin");
-    let mut order = regions::order(&blocks.iter().map(|b| b.rect).collect::<Vec<_>>());
+    let mut order = regions::order_columns(&blocks.iter().map(|b| b.rect).collect::<Vec<_>>(), gutter);
     crate::reading_order::apply_structure(&mut order, &blocks);
     let mut merged: Vec<Block> = Vec::new();
     for index in order {
