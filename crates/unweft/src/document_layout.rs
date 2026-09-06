@@ -6,12 +6,12 @@ pub fn edge(block: &Block, height: f32) -> Option<&'static str> {
     if block.lines.len() != 1
         || block.lines[0].spans.iter().any(|s| s.math.is_some())
         || block.lines[0].rotated
-        || block.structure_key.is_some()
+        || block.structure_id.is_some()
         || block.lines[0].text().chars().count() > 120
     {
         return None;
     }
-    if block.rect.bottom < height * 0.10 {
+    if block.rect.top < height * 0.10 {
         Some("header")
     } else if block.rect.top > height * 0.90 {
         Some("footer")
@@ -33,7 +33,9 @@ pub fn finish(mut blocks: Vec<Block>, heights: &[f32]) -> Vec<Block> {
             {
                 continue;
             }
-            let key = if side == "footer" && page_number(&text) { "#page".into() } else { text };
+            let key = page_number(&text)
+                .map(|(kind, number)| format!("#page:{kind}:{}", number as i64 - block.page as i64))
+                .unwrap_or(text);
             if !key.is_empty() {
                 groups.entry((side, key)).or_default().push(i);
             }
@@ -119,12 +121,60 @@ fn join(blocks: Vec<Block>, heights: &[f32], cross_page: bool) -> Vec<Block> {
     out
 }
 
-fn page_number(text: &str) -> bool {
+fn page_number(text: &str) -> Option<(&'static str, u32)> {
     let number = text
         .trim()
         .trim_start_matches("Page ")
         .trim_start_matches('第')
         .trim_end_matches('页')
-        .trim_matches([' ', '-', '—', '(', ')', '[', ']']);
-    !number.is_empty() && number.len() <= 6 && number.chars().all(|c| c.is_ascii_digit())
+        .trim_matches([' ', '-', '—', '·', '(', ')', '[', ']']);
+    if number.is_empty() || number.len() > 12 {
+        return None;
+    }
+    if number.len() <= 6 && number.chars().all(|c| c.is_ascii_digit()) {
+        return number.parse().ok().map(|n| ("arabic", n));
+    }
+    let roman = number.to_ascii_uppercase();
+    let mut previous = 0;
+    let mut total = 0i32;
+    for ch in roman.chars().rev() {
+        let value = match ch {
+            'I' => 1,
+            'V' => 5,
+            'X' => 10,
+            'L' => 50,
+            'C' => 100,
+            'D' => 500,
+            'M' => 1000,
+            _ => return None,
+        };
+        total += if value < previous { -value } else { value };
+        previous = value;
+    }
+    if !(1..=3999).contains(&total) {
+        return None;
+    }
+    let mut remaining = total;
+    let mut canonical = String::new();
+    for (value, token) in [
+        (1000, "M"),
+        (900, "CM"),
+        (500, "D"),
+        (400, "CD"),
+        (100, "C"),
+        (90, "XC"),
+        (50, "L"),
+        (40, "XL"),
+        (10, "X"),
+        (9, "IX"),
+        (5, "V"),
+        (4, "IV"),
+        (1, "I"),
+    ] {
+        while remaining >= value {
+            canonical.push_str(token);
+            remaining -= value;
+        }
+    }
+    (canonical == roman).then_some(("roman", total as u32))
 }
