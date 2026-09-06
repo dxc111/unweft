@@ -28,6 +28,7 @@ mod normalize;
 mod ocr_rows;
 mod ocr_text;
 mod operations;
+mod paragraphs;
 mod path;
 mod pdf_io;
 mod png;
