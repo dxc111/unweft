@@ -33,6 +33,7 @@ mod png;
 mod reading;
 mod regions;
 mod render;
+mod render_math;
 mod render_region;
 pub mod semantic;
 mod state;

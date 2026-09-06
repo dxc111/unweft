@@ -32,7 +32,7 @@ pub struct PageLayout {
 pub fn page(page: &PageEvidence) -> PageLayout {
     let (original, gutter) = lines::geometry(page);
     let (mut lines, math_regions) = crate::math::prepare(page, original, gutter);
-    let tables = crate::tables::detect(page, &lines);
+    let mut tables = crate::tables::detect(page, &lines);
     let mut figures = figures::detect(page, &lines);
     figures.retain(|f| {
         !math_regions.iter().any(|m| crate::math_display::contained(f.rect, m.rect, 2.0))
@@ -44,7 +44,12 @@ pub fn page(page: &PageEvidence) -> PageLayout {
                         && f.rect.bottom <= t.rect.bottom + 3.0
                 }))
     });
-    for span in lines.iter_mut().flat_map(|l| &mut l.spans) {
+    for span in lines
+        .iter_mut()
+        .chain(tables.iter_mut().flat_map(|t| &mut t.rows).flatten().flat_map(|c| &mut c.lines))
+        .flat_map(|l| &mut l.spans)
+    {
+
         if let Some(math) = &mut span.math {
             math.image += figures.len();
         }

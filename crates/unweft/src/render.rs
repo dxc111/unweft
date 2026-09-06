@@ -8,6 +8,9 @@ pub fn figures(pdf: &Pdf, evidence: &PageEvidence, figures: &[Figure]) -> Result
     if figures.len() > 128 {
         return Err("render: more than 128 figure regions on one page".into());
     }
+    if figures.iter().all(|f| f.math) {
+        return Ok(vec![Vec::new(); figures.len()]);
+    }
     let page = pdf.pages().first().ok_or("render: missing page-local viewport")?;
     // Math benefits from finer strokes at reading size; retain the existing canvas budget.
     let requested_scale: f32 = if figures.iter().any(|f| f.math) { 3.2 } else { 1.6 };
@@ -31,6 +34,10 @@ pub fn figures(pdf: &Pdf, evidence: &PageEvidence, figures: &[Figure]) -> Result
     let pixels = pixmap.data_as_u8_slice();
     let mut output = Vec::new();
     for figure in figures {
+        if figure.math {
+            output.push(Vec::new());
+            continue;
+        }
         let r = figure.rect;
         // The rounded canvas has slightly different x/y scales. Include edge pixels
         // from antialiasing rather than clipping labels at an estimated PDF bound.

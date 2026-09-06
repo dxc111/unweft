@@ -147,7 +147,7 @@ fn numbered_matrix_keeps_its_rows_and_brackets_together() {
 }
 
 #[test]
-fn unembedded_cjk_conditions_remain_visible_over_the_formula_image() {
+fn unembedded_cjk_conditions_are_rasterized_inside_the_formula_image() {
     let pdf = fixture(&format!(
         r"{BODY}
         BT /F 12 Tf 100 693 Td (f =) Tj /S 36 Tf 30 -7 Td ({{) Tj ET
@@ -160,6 +160,35 @@ fn unembedded_cjk_conditions_remain_visible_over_the_formula_image() {
     let result = convert(&pdf, None).unwrap();
     let math = result.blocks.iter().flat_map(|b| &b.content).find_map(|s| s.math.as_ref()).unwrap();
     assert_eq!(math.labels.iter().map(|l| l.text.as_str()).collect::<String>(), "其他");
-    assert!(result.html.contains("<svg class=\"math-image\""));
-    assert!(result.html.contains(">其</text>") && result.html.contains(">他</text>"));
+    assert!(result.html.contains("<img class=\"math-image\""));
+    assert!(!result.html.contains("<svg class=\"math-image\""));
+    assert!(!result.html.contains("</text>"));
+    use base64::Engine;
+    let data = result.html.split_once("src=\"data:image/png;base64,").unwrap().1.split('"').next().unwrap();
+    let png = base64::engine::general_purpose::STANDARD.decode(data).unwrap();
+    let image = image::load_from_memory(&png).unwrap().to_rgb8();
+    let scale = image.width() as f32 / (math.rect.width() + 4.0);
+    for label in &math.labels {
+        let x = ((label.x - math.rect.left + 2.0) * scale) as u32;
+        let y = ((label.y - label.size - math.rect.top + 2.0) * scale).max(0.0) as u32;
+        let width = (label.size * scale) as u32;
+        let dark = (y..(y + width).min(image.height()))
+            .flat_map(|y| (x..(x + width).min(image.width())).map(move |x| (x, y)))
+            .filter(|&(x, y)| image.get_pixel(x, y).0.iter().any(|c| *c < 180))
+            .count();
+        assert!(dark > 30, "Chinese condition must contain rasterized ink, not an empty image");
+    }
+}
+
+#[test]
+fn formula_pixels_cover_three_times_the_largest_reading_size() {
+    use base64::Engine;
+    let pdf = fixture(&format!(r"{BODY} BT /F 12 Tf 100 693 Td (x = 1) Tj 200 0 Td (\(1\)) Tj ET"));
+    let result = convert(&pdf, None).unwrap();
+    let math = result.blocks.iter().flat_map(|b| &b.content).find_map(|s| s.math.as_ref()).unwrap();
+    let data = result.html.split_once("src=\"data:image/png;base64,").unwrap().1.split('"').next().unwrap();
+    let png = base64::engine::general_purpose::STANDARD.decode(data).unwrap();
+    let image = image::load_from_memory(&png).unwrap();
+    assert!(image.width() as f32 >= (math.rect.width() + 4.0) / math.size * 28.0 * 3.0);
+    assert!(image.height() as f32 >= (math.rect.height() + 4.0) / math.size * 28.0 * 3.0);
 }

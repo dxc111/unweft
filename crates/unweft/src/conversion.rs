@@ -29,6 +29,7 @@ pub struct Conversion {
     glyph_count: usize,
     page_heights: Vec<f32>,
     limits: ResourceLimits,
+    math_pixel_ratio: f32,
 }
 
 impl Conversion {
@@ -56,10 +57,18 @@ impl Conversion {
             glyph_count: 0,
             page_heights: Vec::new(),
             limits,
+            math_pixel_ratio: 3.0,
         })
     }
     pub fn pages(&self) -> usize {
         self.pages.len()
+    }
+    pub fn set_math_pixel_ratio(&mut self, ratio: f32) -> Result<(), String> {
+        if self.next != 0 || !ratio.is_finite() || !(1.0..=6.0).contains(&ratio) {
+            return Err("render-math: set a pixel ratio between 1 and 6 before processing pages".into());
+        }
+        self.math_pixel_ratio = ratio;
+        Ok(())
     }
     pub fn step(&mut self) -> Result<usize, String> {
         let Some(&id) = self.pages.get(self.next) else {
@@ -73,13 +82,49 @@ impl Conversion {
         let base = self.images.len();
         if !layout.figures.is_empty() {
             ResourceLimits::check("figures", base + layout.figures.len(), self.limits.max_figures)?;
-            let rect = crate::model::Rect { left: 0.0, top: 0.0, right: page.width, bottom: page.height };
-            let pdf = crate::render_region::viewports(&self.document, id, &[rect])?;
+            let mut images = if layout.figures.iter().any(|f| !f.math) {
+                // Keep parser/decoded-stream caches page-local. Use the same resolved,
+                // decrypted objects as extraction, not the original producer bytes.
+                let rect = crate::model::Rect { left: 0.0, top: 0.0, right: page.width, bottom: page.height };
+                let pdf = crate::render_region::viewports(&self.document, id, &[rect])?;
+                render::figures(&pdf, &page, &layout.figures)?
+            } else {
+                vec![Vec::new(); layout.figures.len()]
+            };
             if base == 0 {
                 self.diagnostics.push(Diagnostic{page:None,stage:"render",code:"experimental-renderer",
                     message:"Pure Rust figure rendering needs visual inspection for font substitution, masks, blending and knockout groups.".into()});
             }
-            for png in render::figures(&pdf, &page, &layout.figures)? {
+            let math: std::collections::BTreeMap<_, _> = layout
+                .blocks
+                .iter()
+                .flat_map(|b| {
+                    b.lines
+                        .iter()
+                        .chain(&b.caption)
+                        .chain(b.table.iter().flat_map(|t| &t.rows).flatten().flat_map(|c| &c.lines))
+                })
+                .flat_map(|l| &l.spans)
+                .filter_map(|s| s.math.as_ref())
+                .map(|m| (m.image, m))
+                .collect();
+            if !math.is_empty() {
+                let math: Vec<_> = math.into_values().collect();
+                for (index, png) in crate::render_math::images(
+                    &self.document,
+                    id,
+                    &math,
+                    self.math_pixel_ratio,
+                    self.limits.max_formula_pixels,
+                )? {
+                    images[index] = png;
+                }
+                if math.iter().any(|m| !m.labels.is_empty()) {
+                    self.diagnostics.push(Diagnostic { page: Some(page.page), stage: "render", code: "math-font-fallback",
+                        message: "Unembedded formula text is rasterized with the bundled Noto Sans CJK fallback; typography may differ from the producer font.".into() });
+                }
+            }
+            for png in images {
                 self.image_bytes += png.len();
                 ResourceLimits::check("PNG bytes", self.image_bytes, Some(self.limits.max_png_bytes))?;
                 self.images.push(png);
@@ -89,7 +134,13 @@ impl Conversion {
             if let Some(index) = &mut block.image {
                 *index += base;
             }
-            for span in block.lines.iter_mut().chain(&mut block.caption).flat_map(|l| &mut l.spans) {
+            for span in block
+                .lines
+                .iter_mut()
+                .chain(&mut block.caption)
+                .chain(block.table.iter_mut().flat_map(|t| &mut t.rows).flatten().flat_map(|c| &mut c.lines))
+                .flat_map(|l| &mut l.spans)
+            {
                 if let Some(math) = &mut span.math {
                     math.image += base;
                 }
