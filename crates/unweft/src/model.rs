@@ -183,6 +183,14 @@ impl PageEvidence {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct StructureTag {
+    pub order: usize,
+    pub element: String,
+    pub role: String,
+    pub page_object: (u32, u16),
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct Diagnostic {
     pub page: Option<usize>,
     pub stage: &'static str,

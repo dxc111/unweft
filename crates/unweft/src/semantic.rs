@@ -18,6 +18,7 @@ pub struct Block {
     pub content: Vec<lines::Span>,
     pub caption_content: Vec<lines::Span>,
     pub structure_key: Option<usize>,
+    pub structure_id: Option<String>,
     pub table: Option<crate::tables::Table>,
     pub heading_level: Option<u8>,
     pub running: Option<&'static str>,
@@ -72,6 +73,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: None,
+            structure_id: None,
             table: Some(table),
             heading_level: None,
             running: None,
@@ -169,6 +171,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: None,
+            structure_id: None,
             table: None,
             heading_level: None,
             running: None,
@@ -223,6 +226,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             content: Vec::new(),
             caption_content: Vec::new(),
             structure_key: tag.map(|(order, _)| *order),
+            structure_id: None,
             table: None,
             heading_level: tag
                 .and_then(|(_, role)| role.strip_prefix('H')?.parse::<u8>().ok())
