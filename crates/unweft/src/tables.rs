@@ -127,8 +127,94 @@ pub fn detect(page: &PageEvidence, lines: &[Line]) -> Vec<Table> {
             rows.push(cells);
         }
         if valid && rows.len() >= 3 && !tables.iter().any(|t: &Table| t.claimed.iter().any(|i| ids.contains(i))) {
-            tables.push(Table { rect, columns: seed.len(), rows, claimed: ids });
+            let mut table = Table { rect, columns: seed.len(), rows, claimed: ids };
+            split_header(&mut table, page, &edges);
+            span_row_labels(&mut table, &rules);
+            tables.push(table);
         }
     }
     tables
+}
+
+/// A centered category label between full-width rules belongs to that whole band.
+fn span_row_labels(table: &mut Table, rules: &[f32]) {
+    for pair in rules.windows(2).skip(1) {
+        let rows: Vec<_> = table
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(_, row)| row.iter().any(|c| c.lines.iter().any(|l| l.baseline > pair[0] && l.baseline < pair[1])))
+            .map(|(i, _)| i)
+            .collect();
+        if rows.len() < 3 {
+            continue;
+        }
+        let labels: Vec<_> = rows
+            .iter()
+            .flat_map(|&i| {
+                table.rows[i]
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.column == 0 && c.columns == 1 && c.rows == 1)
+                    .map(move |(j, _)| (i, j))
+            })
+            .collect();
+        if let [(row, cell)] = labels.as_slice() {
+            let label = &table.rows[*row][*cell];
+            let Some(line) = label.lines.first().filter(|_| label.lines.len() == 1) else { continue };
+            if ((line.rect.top + line.rect.bottom) / 2.0 - (pair[0] + pair[1]) / 2.0).abs() > line.size {
+                continue;
+            }
+            let mut label = table.rows[*row].remove(*cell);
+            label.rows = rows.len();
+            table.rows[rows[0]].insert(0, label);
+        }
+    }
+}
+
+/// A partial rule separates a shared header from its child columns in an open table.
+fn split_header(table: &mut Table, page: &PageEvidence, edges: &[f32]) {
+    for rule in crate::table_rules::horizontal(page) {
+        let first = edges.windows(2).position(|e| (e[0] + e[1]) / 2.0 > rule.left && (e[0] + e[1]) / 2.0 < rule.right);
+        let last = edges.windows(2).rposition(|e| (e[0] + e[1]) / 2.0 > rule.left && (e[0] + e[1]) / 2.0 < rule.right);
+        let (Some(first), Some(last)) = (first, last) else { continue };
+        if last <= first || first == 0 && last + 1 == table.columns {
+            continue;
+        }
+        let row = &table.rows[0];
+        let parents: Vec<_> = row
+            .iter()
+            .filter(|c| c.column >= first && c.column <= last)
+            .flat_map(|c| &c.lines)
+            .filter(|l| l.rect.bottom < rule.top && l.baseline > table.rect.top)
+            .collect();
+        let children = row
+            .iter()
+            .filter(|c| c.column >= first && c.column <= last)
+            .filter(|c| c.lines.iter().any(|l| l.rect.top > rule.bottom))
+            .count();
+        if parents.len() != 1 || children != last - first + 1 {
+            continue;
+        }
+        let parent = parents[0].clone();
+        let mut top = Vec::new();
+        let mut bottom = Vec::new();
+        for mut cell in table.rows.remove(0) {
+            if cell.column >= first && cell.column <= last {
+                cell.lines.retain(|l| l.baseline != parent.baseline);
+                if !cell.lines.is_empty() {
+                    bottom.push(cell);
+                }
+            } else {
+                cell.rows = 2;
+                top.push(cell);
+            }
+        }
+        top.push(Cell { column: first, columns: last - first + 1, rows: 1, lines: vec![parent] });
+        top.sort_by_key(|c| c.column);
+        table.rows.insert(0, bottom);
+        table.rows.insert(0, top);
+        // ponytail: one shared header band; nested open headers need another evidence-backed pass.
+        return;
+    }
 }
