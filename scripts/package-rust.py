@@ -38,11 +38,16 @@ formatHtml 仅接受带 rust-reading-v1 标记的转换输出；
 它替换阅读 CSS，同时保留正文、图片和原始字形。
 此接口不用于清洗任意 HTML。设置 hideRunning:false 可恢复显示
 已识别的页眉页脚。保存的 HTML 可离线阅读。
-检测到的公式以 PNG 保留原始布局；未嵌入的中日韩字体由定位的 SVG 文字补充。
+检测到的公式完整渲染为高清 PNG，包括未嵌入字体的中文条件。
+默认在 28px 正文字号下达到 3 倍像素密度，mathPixelRatio 可设 1–6。
+离线回退使用随 WASM 分发的 Noto Sans CJK，来源和许可见第三方声明。
 公式内容统一缩放，并在自身区域内滚动。
 不识别 LaTeX/MathML；旧 HTML 需要重新转换 PDF，才能获得公式保护。
 复杂段落重建、字体和插图仍需人工检查。
-不提供 OCR。限制包括 64 MiB 输入、200 页、24 MiB PNG 输出和 48 MiB HTML。
+不提供 OCR。不设固定页数或全文字形/图片数量上限。
+limits 集中配置输入、PNG、HTML 与像素预算，字段见 pure-converter.d.ts。
+默认输入 128 MiB、PNG 256 MiB、HTML 512 MiB；单图与解压保护仍生效。
+formatHtml 的第三个参数也接受 { limits }。资源预算不是峰值内存保证。
 每次转换独立创建并终止 Worker，不回退到 PDFium，也不调用远程服务。
 ''')
 print(output / 'unweft-wasm.zip')

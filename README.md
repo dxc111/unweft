@@ -45,7 +45,9 @@ const html = await formatHtml(result.html, {
 
 演示页面提供阅读格式控件，也支持重新打开已生成的 HTML。识别出的重复页眉页脚可以隐藏并恢复，正文与资源始终保留。选项和限制见[阅读格式与段落延续](docs/reading-format.md)。
 
-检测到的公式以行内对象或独立块保留原始布局，随阅读字号缩放，并在自身区域内滚动。这种方式保留公式外观，不恢复 LaTeX 或 MathML。原始坐标模型、中日韩字体替代、验证结果与剩余限制见[公式排版](docs/math-layout.md)。
+检测到的公式完整渲染为高清 PNG，默认达到 28px 正文字号下的 3 倍像素密度（`mathPixelRatio: 1–6`），随阅读字号缩放，并在自身区域内滚动。未嵌入中文字体时使用随 WASM 分发的 Noto Sans CJK 字体，文字直接进入 PNG。这种方式保留公式外观，不恢复 LaTeX 或 MathML，也不提供逐符号选择。旧 HTML 需重新转换 PDF 才能获得高清图片。
+
+固定 200 页、全篇字形/图片数量和 WASM 512 MiB 构建上限已移除。`limits` 集中配置资源预算，默认输入 128 MiB、累计 PNG 256 MiB、HTML 512 MiB；保留单图、解压和递归保护。`convertPdf(bytes, { limits })` 与 `formatHtml(html, readingOptions, { limits })` 使用相同预算字段，CLI 支持第三个参数 `limits.json`。这些数值不是实际内存上限；完整 HTML、PDF 对象与浏览器传输仍需内存，不能承诺任意大小文件都可完成。字段见 [pure-converter.d.ts](web/pure-converter.d.ts)，本轮结果见[顺序修复验收](docs/ordered-fixes.md)。
 
 将 `pure-converter.js`、`pure-worker.js`、`pure-converter.d.ts` 和 `pure-pkg/` 一起分发，并保留相对路径。通过应用的本地资源源站提供这些文件，设置正确的 JavaScript 和 WASM MIME 类型。转换算法全部由 Rust 实现；JavaScript 负责字节数据、Worker、进度和取消。
 输入缓冲区始终由调用方持有，每次运行独立创建并释放一个 Worker。接入目标为当前版本的浏览器和 WebView，使用模块不要求安装特定的 Capacitor 或 Electron 包。真机、应用打包和复杂版式质量仍需分别验收。
