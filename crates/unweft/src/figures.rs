@@ -7,6 +7,8 @@ use crate::{
 pub struct Figure {
     pub rect: Rect,
     pub caption: Option<usize>,
+    pub caption_lines: Vec<usize>,
+    pub labels: Vec<usize>,
     pub math: bool,
 }
 
@@ -91,9 +93,9 @@ fn detect_regions(page: &PageEvidence, lines: &[Line], labels: bool) -> Vec<Figu
                 && r.top >= rect.top - 5.0
                 && r.bottom <= rect.bottom + 5.0)
         });
-        figures.push(Figure { rect, caption: Some(index), math: false });
+        figures.push(Figure { rect, caption: Some(index), caption_lines: vec![index], labels: Vec::new(), math: false });
     }
-    figures.extend(groups.into_iter().map(|rect| Figure { rect, caption: None, math: false }));
+    figures.extend(groups.into_iter().map(|rect| Figure { rect, caption: None, caption_lines: Vec::new(), labels: Vec::new(), math: false }));
     figures
 }
 

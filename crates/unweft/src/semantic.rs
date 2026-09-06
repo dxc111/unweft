@@ -267,7 +267,7 @@ pub fn page(page: &PageEvidence) -> PageLayout {
             message: "Mathematical regions preserve their source appearance; no LaTeX recognition is performed.".into(),
         });
     }
-    figures.extend(math_regions.into_iter().map(|m| Figure { rect: m.rect, caption: None, math: true }));
+    figures.extend(math_regions.into_iter().map(|m| Figure { rect: m.rect, caption: None, caption_lines: Vec::new(), labels: Vec::new(), math: true }));
     PageLayout { blocks: merged, figures, diagnostics }
 }
 
