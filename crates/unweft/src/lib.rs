@@ -39,6 +39,7 @@ mod render_region;
 pub mod semantic;
 mod state;
 mod structure;
+mod table_grid;
 mod table_rules;
 mod tables;
 mod text;

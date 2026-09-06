@@ -1,13 +1,13 @@
 use crate::model::{PageEvidence, Rect};
 
 /// Join collinear painted rule segments before looking for table boundaries.
-pub fn regions(page: &PageEvidence) -> Vec<(Rect, Vec<f32>, bool)> {
+pub fn horizontal(page: &PageEvidence) -> Vec<Rect> {
     let mut rules: Vec<Rect> = Vec::new();
-    for v in &page.visuals {
-        if v.kind != "path" || v.rect.height() > 1.5 {
+    for r in page.rulings() {
+        if r.height() > 1.5 {
             continue;
         }
-        let mut rect = v.rect;
+        let mut rect = r;
         let mut i = 0;
         while i < rules.len() {
             let r = rules[i];
@@ -21,6 +21,11 @@ pub fn regions(page: &PageEvidence) -> Vec<(Rect, Vec<f32>, bool)> {
         rules.push(rect);
     }
     rules.retain(|r| r.width() > 80.0);
+    rules
+}
+
+pub fn regions(page: &PageEvidence) -> Vec<(Rect, Vec<f32>, bool)> {
+    let rules = horizontal(page);
     let mut groups: Vec<Vec<Rect>> = Vec::new();
     for rule in &rules {
         if let Some(group) =
@@ -71,13 +76,12 @@ pub fn regions(page: &PageEvidence) -> Vec<(Rect, Vec<f32>, bool)> {
         if rect.height() < 20.0 || rect.height() > page.height * 0.7 {
             continue;
         }
-        let grid = page.visuals.iter().any(|v| {
-            v.kind == "path"
-                && v.rect.width() < 1.5
-                && v.rect.height() > 10.0
-                && v.rect.left > rect.left + 3.0
-                && v.rect.right < rect.right - 3.0
-                && v.rect.overlaps(rect, 0.0)
+        let grid = page.rulings().iter().any(|r| {
+            r.width() < 1.5
+                && r.height() > 10.0
+                && r.left > rect.left + 3.0
+                && r.right < rect.right - 3.0
+                && r.overlaps(rect, 0.0)
         });
         result.push((rect, group.iter().map(|r| r.top).collect(), grid));
     }

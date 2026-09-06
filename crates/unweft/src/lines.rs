@@ -115,8 +115,7 @@ fn form_geometry(page: &PageEvidence, known_gutter: Option<Option<f32>>) -> (Vec
         }
     }
     let mut result = Vec::new();
-    let rules: Vec<_> =
-        page.visuals.iter().filter(|v| v.kind == "path" && v.rect.width() < 1.5 && v.rect.height() > 10.0).collect();
+    let rules: Vec<_> = page.rulings().into_iter().filter(|r| r.width() < 1.5 && r.height() > 10.0).collect();
     let gutter = known_gutter.unwrap_or_else(|| crate::regions::gutter(&rows, page));
     for mut row in rows {
         row.sort_by(|a, b| page.glyphs[*a].rect.left.total_cmp(&page.glyphs[*b].rect.left));
@@ -127,10 +126,10 @@ fn form_geometry(page: &PageEvidence, known_gutter: Option<Option<f32>>) -> (Vec
                 let right = &page.glyphs[index];
                 let crosses_gutter = gutter.is_some_and(|x| left.rect.right <= x && right.rect.left >= x);
                 let crosses_rule = rules.iter().any(|v| {
-                    v.rect.left > left.rect.right
-                        && v.rect.right < right.rect.left
-                        && left.origin.y > v.rect.top
-                        && left.origin.y < v.rect.bottom
+                    v.left > left.rect.right
+                        && v.right < right.rect.left
+                        && left.origin.y > v.top
+                        && left.origin.y < v.bottom
                 });
                 let size = if ocr { body } else { left.style.size.max(right.style.size) };
                 let marker = fragment.len() == 1 && matches!(left.output_text().trim(), "*" | "∗" | "•" | "†" | "‡");

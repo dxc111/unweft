@@ -22,6 +22,12 @@ pub struct Table {
 pub fn detect(page: &PageEvidence, lines: &[Line]) -> Vec<Table> {
     let mut tables = Vec::new();
     for (rect, rules, grid) in crate::table_rules::regions(page) {
+        if let Some(table) = crate::table_grid::detect(page, rect, lines) {
+            if !tables.iter().any(|t: &Table| t.claimed.iter().any(|i| table.claimed.contains(i))) {
+                tables.push(table);
+            }
+            continue;
+        }
         let mut ids: Vec<usize> = lines
             .iter()
             .enumerate()

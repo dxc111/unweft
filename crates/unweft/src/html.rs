@@ -41,21 +41,29 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLi
                 let table = block.table.as_ref().ok_or("html: missing table")?;
                 html.push_str(&format!("<div class=\"table-scroll{}\" data-page=\"{}\" role=\"region\" tabindex=\"0\" aria-label=\"Table from page {}\"><table><tbody>",
                     if table.columns > 3 { " table-wide" } else { "" }, block.page + 1, block.page + 1));
-                for row in &table.rows {
+                let mut occupied = vec![0; table.columns];
+                for (row_index, row) in table.rows.iter().enumerate() {
                     html.push_str("<tr>");
                     let mut column = 0;
                     for cell in row {
                         while column < cell.column {
-                            html.push_str("<td></td>");
+                            if occupied[column] <= row_index {
+                                html.push_str("<td></td>");
+                            }
                             column += 1;
                         }
-                        html.push_str(&format!("<td colspan=\"{}\">", cell.columns));
+                        html.push_str(&format!("<td colspan=\"{}\" rowspan=\"{}\">", cell.columns, cell.rows));
+                        for end in &mut occupied[cell.column..cell.column + cell.columns] {
+                            *end = row_index + cell.rows;
+                        }
                         write_spans(&mut html, &crate::normalize::lines(&cell.lines), scale, images)?;
                         html.push_str("</td>");
                         column += cell.columns;
                     }
                     while column < table.columns {
-                        html.push_str("<td></td>");
+                        if occupied[column] <= row_index {
+                            html.push_str("<td></td>");
+                        }
                         column += 1;
                     }
                     html.push_str("</tr>");
