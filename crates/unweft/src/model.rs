@@ -133,6 +133,30 @@ pub struct Visual {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct Segment {
+    pub start: Point,
+    pub end: Point,
+    pub width: f32,
+}
+
+impl Segment {
+    pub fn ruling(&self) -> Option<Rect> {
+        let dx = (self.end.x - self.start.x).abs();
+        let dy = (self.end.y - self.start.y).abs();
+        if dx > 0.5 && dy > 0.5 {
+            return None;
+        }
+        let padding = self.width.max(0.2) / 2.0;
+        Some(Rect {
+            left: self.start.x.min(self.end.x) - padding,
+            right: self.start.x.max(self.end.x) + padding,
+            top: self.start.y.min(self.end.y) - padding,
+            bottom: self.start.y.max(self.end.y) + padding,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct PageEvidence {
     pub page: usize,
     pub width: f32,
