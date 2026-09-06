@@ -17,6 +17,7 @@ mod glyph_outline;
 mod graphics;
 mod headings;
 mod html;
+mod limits;
 mod lines;
 mod math;
 mod math_display;
@@ -40,12 +41,10 @@ mod table_rules;
 mod tables;
 mod text;
 pub use conversion::{Conversion, ResultDocument, convert};
+pub use limits::ResourceLimits;
 pub use reading::{ReadingOptions, format_html};
 #[cfg(target_arch = "wasm32")]
 mod wasm;
-
-const MAX_INPUT: usize = 64 * 1024 * 1024;
-const MAX_PAGES: usize = 200;
 
 pub fn extract_document(bytes: &[u8], password: Option<&str>) -> Result<model::Evidence, String> {
     let document = open_document(bytes, password)?;
@@ -59,9 +58,16 @@ pub fn extract_document(bytes: &[u8], password: Option<&str>) -> Result<model::E
 }
 
 pub fn open_document(bytes: &[u8], password: Option<&str>) -> Result<Document, String> {
-    if bytes.len() > MAX_INPUT {
-        return Err("input: PDF exceeds 64 MiB".into());
-    }
+    open_document_with_limits(bytes, password, &ResourceLimits::default())
+}
+
+pub fn open_document_with_limits(
+    bytes: &[u8],
+    password: Option<&str>,
+    limits: &ResourceLimits,
+) -> Result<Document, String> {
+    limits.validate()?;
+    ResourceLimits::check("PDF bytes", bytes.len(), Some(limits.max_input_bytes))?;
     let options = lopdf::LoadOptions {
         password: password.map(str::to_owned),
         max_decompressed_size: Some(16 * 1024 * 1024),
@@ -73,9 +79,7 @@ pub fn open_document(bytes: &[u8], password: Option<&str>) -> Result<Document, S
     if document.is_encrypted() {
         document.decrypt(password.unwrap_or("")).map_err(|error| format!("password: {error}"))?;
     }
-    if document.get_pages().len() > MAX_PAGES {
-        return Err("pages: PDF exceeds the 200-page prototype limit".into());
-    }
+    ResourceLimits::check("pages", document.get_pages().len(), limits.max_pages)?;
     Ok(document)
 }
 
