@@ -15,7 +15,7 @@ for (const pkg of metadata.packages.filter(pkg => pkg.source && resolved.has(pkg
     notices.push(`\n--- ${path.slice(root.length + 1)} ---\n${readFileSync(path, 'utf8')}\n`);
   }
 }
-for (const name of ['NOTICE.md', 'LICENSE-lopdf', 'LICENSE-FOXIT', 'LICENSE-hayro-MIT', 'zapfdingbats.txt']) {
+for (const name of ['NOTICE.md', 'LICENSE-lopdf', 'LICENSE-FOXIT', 'LICENSE-hayro-MIT', 'LICENSE-NOTO', 'zapfdingbats.txt']) {
   notices.push(`\n--- 随包字体数据：${name} ---\n${readFileSync(`crates/unweft/data/${name}`, 'utf8')}\n`);
 }
 writeFileSync('web/pure-pkg/THIRD_PARTY_NOTICES.txt', notices.join(''));

@@ -6,3 +6,9 @@
 `zapfdingbats.txt` 是 Adobe 提供的字形名称到 Unicode 的映射表，来源为
 https://github.com/adobe-type-tools/agl-aglfn/blob/master/zapfdingbats.txt.
 该文件保留了原始版权声明和再分发条款。
+
+`NotoSansCJKsc-Regular.otf`：Noto Sans CJK SC，版本 2.004，未修改。
+Copyright 2014–2021 Adobe，SIL Open Font License 1.1，见 `LICENSE-NOTO`。
+来源：https://github.com/notofonts/noto-cjk/blob/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf
+SHA-256：`2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b`
+该字体用于公式区域的离线栅格化回退，随 WASM 分发，不读取用户系统字体。
