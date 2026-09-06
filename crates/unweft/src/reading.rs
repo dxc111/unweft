@@ -33,9 +33,26 @@ impl Default for ReadingOptions {
 /// Reformat only HTML emitted by this converter. This is not an HTML sanitizer.
 /// Replacing a dedicated style block preserves all text, images and provenance.
 pub fn format_html(input: &str, options: &ReadingOptions) -> Result<String, String> {
-    if input.len() > 48 * 1024 * 1024 {
-        return Err("format: HTML exceeds 48 MiB".into());
-    }
+    format_html_with_limits(input, options, &crate::ResourceLimits::default())
+}
+
+pub fn format_html_with_limits(
+    input: &str,
+    options: &ReadingOptions,
+    limits: &crate::ResourceLimits,
+) -> Result<String, String> {
+    limits.validate()?;
+    crate::ResourceLimits::check("HTML bytes", input.len(), Some(limits.max_html_bytes))?;
+    format_owned(input.to_owned(), options, limits)
+}
+
+pub(crate) fn format_owned(
+    mut input: String,
+    options: &ReadingOptions,
+    limits: &crate::ResourceLimits,
+) -> Result<String, String> {
+    limits.validate()?;
+    crate::ResourceLimits::check("HTML bytes", input.len(), Some(limits.max_html_bytes))?;
     for (value, min, max, name) in [
         (options.font_size, 12.0, 28.0, "fontSize"),
         (options.line_height, 1.2, 2.4, "lineHeight"),
@@ -67,14 +84,14 @@ pub fn format_html(input: &str, options: &ReadingOptions) -> Result<String, Stri
     if options.hide_running {
         css.push_str("[data-running]{display:none!important}\n");
     }
-    let mut output = String::with_capacity(input.len() - (end - start) + css.len());
-    output.push_str(&input[..start]);
-    output.push_str(&css);
-    output.push_str(&input[end..]);
-    if output.len() > 48 * 1024 * 1024 {
-        return Err("format: HTML exceeds 48 MiB".into());
-    }
-    Ok(output)
+    let size = input
+        .len()
+        .checked_sub(end - start)
+        .and_then(|n| n.checked_add(css.len()))
+        .ok_or("budget: HTML byte count overflow")?;
+    crate::ResourceLimits::check("HTML bytes", size, Some(limits.max_html_bytes))?;
+    input.replace_range(start..end, &css);
+    Ok(input)
 }
 
 pub(crate) fn slot() -> String {

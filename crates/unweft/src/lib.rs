@@ -42,7 +42,7 @@ mod tables;
 mod text;
 pub use conversion::{Conversion, ResultDocument, convert};
 pub use limits::ResourceLimits;
-pub use reading::{ReadingOptions, format_html};
+pub use reading::{ReadingOptions, format_html, format_html_with_limits};
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 
