@@ -18,7 +18,7 @@ pub(crate) struct Extractor<'a> {
     pub line_matrix: Matrix,
     pub marks: Vec<Mark>,
     pub fonts: HashMap<ObjectId, Rc<Font>>,
-    pub path: Option<Rect>,
+    pub path: crate::path::Path,
     pub pending_clip: bool,
     pub operations: usize,
     pub image_pixels: u64,
@@ -69,7 +69,11 @@ impl<'a> Extractor<'a> {
                 return Err("content: operation budget exceeded".into());
             }
             self.operation(op, resources, source, index, depth)?;
-            if self.page.glyphs.len() > 100_000 || self.page.visuals.len() > 20_000 {
+            if self.page.glyphs.len() > 100_000
+                || self.page.visuals.len() > 20_000
+                || self.page.segments.len() > 100_000
+                || self.path.segments.len() > 100_000
+            {
                 return Err("content: page extraction budget exceeded".into());
             }
         }
@@ -88,7 +92,7 @@ impl<'a> Extractor<'a> {
             Some(b"Form") => {
                 let saved = self.state.clone();
                 let saved_text = (self.text_matrix, self.line_matrix);
-                let saved_path = self.path.take();
+                let saved_path = std::mem::take(&mut self.path);
                 let saved_clip = self.pending_clip;
                 self.pending_clip = false;
                 let stack_depth = self.stack.len();
@@ -161,6 +165,7 @@ pub fn page_with_limits(
             height,
             glyphs: Vec::new(),
             visuals: Vec::new(),
+            segments: Vec::new(),
             structure: HashMap::new(),
         },
         state: State::new(transform, width, height),
@@ -171,7 +176,7 @@ pub fn page_with_limits(
         line_matrix: Matrix::default(),
         marks: Vec::new(),
         fonts: HashMap::new(),
-        path: None,
+        path: crate::path::Path::default(),
         pending_clip: false,
         operations: 0,
         image_pixels: 0,

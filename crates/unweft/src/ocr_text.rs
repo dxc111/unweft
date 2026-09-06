@@ -71,6 +71,7 @@ mod tests {
             height: 800.0,
             glyphs: Vec::new(),
             visuals: Vec::new(),
+            segments: Vec::new(),
             structure: Default::default(),
         };
         for y in [10.0, 20.0, 30.0] {

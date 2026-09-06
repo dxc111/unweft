@@ -163,7 +163,23 @@ pub struct PageEvidence {
     pub height: f32,
     pub glyphs: Vec<Glyph>,
     pub visuals: Vec<Visual>,
+    pub segments: Vec<Segment>,
     pub structure: std::collections::HashMap<i64, (usize, String)>,
+}
+
+impl PageEvidence {
+    pub fn rulings(&self) -> Vec<Rect> {
+        self.segments
+            .iter()
+            .filter_map(Segment::ruling)
+            .chain(
+                self.visuals
+                    .iter()
+                    .filter(|v| v.kind == "path" && (v.rect.width() <= 1.5 || v.rect.height() <= 1.5))
+                    .map(|v| v.rect),
+            )
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]

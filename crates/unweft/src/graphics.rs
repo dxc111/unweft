@@ -5,35 +5,60 @@ impl Extractor<'_> {
     pub fn graphics(&mut self, op: &Operation, source: ObjectId) -> Result<(), String> {
         let n = |i| op.operands.get(i).ok_or("graphics: missing operand".into()).and_then(pdf_io::number);
         match op.operator.as_str() {
-            "m" | "l" | "c" | "v" | "y" => {
-                for pair in op.operands.chunks_exact(2) {
-                    let point = self.state.ctm.point(pdf_io::number(&pair[0])?, pdf_io::number(&pair[1])?);
-                    self.extend_path(Rect { left: point.x, top: point.y, right: point.x, bottom: point.y });
-                }
+            "m" => self.path.move_to(self.state.ctm.point(n(0)?, n(1)?)),
+            "l" => self.path.line_to(self.state.ctm.point(n(0)?, n(1)?)),
+            "c" | "v" | "y" => {
+                let points = op
+                    .operands
+                    .chunks_exact(2)
+                    .map(|p| Ok(self.state.ctm.point(pdf_io::number(&p[0])?, pdf_io::number(&p[1])?)))
+                    .collect::<Result<Vec<_>, String>>()?;
+                self.path.curve(&points);
             }
             "re" => {
                 let (x, y, w, h) = (n(0)?, n(1)?, n(2)?, n(3)?);
-                self.extend_path(self.state.ctm.rect(x, y, x + w, y + h));
+                self.path.move_to(self.state.ctm.point(x, y));
+                for (px, py) in [(x + w, y), (x + w, y + h), (x, y + h)] {
+                    self.path.line_to(self.state.ctm.point(px, py));
+                }
+                self.path.close();
             }
+            "h" => self.path.close(),
             "W" | "W*" => self.pending_clip = true,
             "S" | "s" | "f" | "F" | "f*" | "B" | "B*" | "b" | "b*" | "n" => {
-                if let Some(rect) = self.path.take() {
+                if matches!(op.operator.as_str(), "s" | "b" | "b*") {
+                    self.path.close();
+                }
+                let path = std::mem::take(&mut self.path);
+                if let Some(rect) = path.bounds {
                     if op.operator != "n" {
-                        let padding = if matches!(op.operator.as_str(), "S" | "s" | "B" | "B*" | "b" | "b*") {
-                            self.state.line_width.abs().max(0.2) / 2.0
-                        } else {
-                            0.0
-                        };
+                        let stroke = matches!(op.operator.as_str(), "S" | "s" | "B" | "B*" | "b" | "b*");
+                        let [a, b, c, d, _, _] = self.state.ctm.0;
+                        let width = self.state.line_width.abs() * a.hypot(b).max(c.hypot(d));
+                        let padding = if stroke { width.max(0.2) / 2.0 } else { 0.0 };
                         self.visual(
                             Rect {
                                 left: rect.left - padding,
-                                top: rect.top - padding,
                                 right: rect.right + padding,
+                                top: rect.top - padding,
                                 bottom: rect.bottom + padding,
                             },
                             "path",
                             source,
                         );
+                        if stroke {
+                            for mut segment in path.segments {
+                                segment.width = width;
+                                if segment.ruling().is_some_and(|r| r.overlaps(self.state.clip, 0.0)) {
+                                    let clip = self.state.clip;
+                                    segment.start.x = segment.start.x.clamp(clip.left, clip.right);
+                                    segment.end.x = segment.end.x.clamp(clip.left, clip.right);
+                                    segment.start.y = segment.start.y.clamp(clip.top, clip.bottom);
+                                    segment.end.y = segment.end.y.clamp(clip.top, clip.bottom);
+                                    self.page.segments.push(segment);
+                                }
+                            }
+                        }
                     }
                     if self.pending_clip {
                         self.state.clip = self.state.clip.intersection(rect).unwrap_or_default();
@@ -81,15 +106,11 @@ impl Extractor<'_> {
                 )?;
                 self.visual(self.state.ctm.rect(0.0, 0.0, 1.0, 1.0), "image", source);
             }
-            "h" | "G" | "RG" | "K" | "CS" | "SC" | "SCN" | "J" | "j" | "M" | "d" | "ri" | "i" | "MP" | "DP" | "BX"
-            | "EX" | "d0" | "d1" => {}
+            "G" | "RG" | "K" | "CS" | "SC" | "SCN" | "J" | "j" | "M" | "d" | "ri" | "i" | "MP" | "DP" | "BX" | "EX"
+            | "d0" | "d1" => {}
             other => return Err(format!("content: unsupported operator {other}")),
         }
         Ok(())
-    }
-
-    fn extend_path(&mut self, rect: Rect) {
-        self.path = Some(self.path.map_or(rect, |p| p.union(rect)));
     }
 
     pub fn extended_state(&mut self, resources: &Dictionary, name: &[u8]) -> Result<(), String> {
