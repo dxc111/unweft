@@ -1,6 +1,6 @@
 use lopdf::Dictionary;
 
-pub fn image(dict: &Dictionary) -> Result<u64, String> {
+pub fn image(dict: &Dictionary, max_pixels: usize) -> Result<u64, String> {
     let dimension = |long: &[u8], short: &[u8]| {
         dict.get(long)
             .or_else(|_| dict.get(short))
@@ -11,8 +11,10 @@ pub fn image(dict: &Dictionary) -> Result<u64, String> {
     };
     let width = dimension(b"Width", b"W")?;
     let height = dimension(b"Height", b"H")?;
-    if width == 0 || height == 0 || width.checked_mul(height).is_none_or(|n| n > 32_000_000) {
-        return Err("render: decoded image exceeds 32 million pixels or has invalid dimensions".into());
+    if width == 0 || height == 0 || width.checked_mul(height).is_none_or(|n| n > max_pixels as u64) {
+        return Err(format!(
+            "render: decoded image {width}x{height} exceeds configured {max_pixels} pixels or has invalid dimensions"
+        ));
     }
     Ok(width * height)
 }

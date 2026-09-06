@@ -1,7 +1,7 @@
 use crate::{lines::Span, semantic::Block};
 use base64::Engine;
 
-pub fn document(blocks: &[Block], images: &[Vec<u8>]) -> Result<String, String> {
+pub fn document(blocks: &[Block], images: &[Vec<u8>], limits: &crate::ResourceLimits) -> Result<String, String> {
     let mut sizes: std::collections::HashMap<usize, Vec<f32>> = std::collections::HashMap::new();
     for block in blocks.iter().filter(|b| b.kind == "paragraph") {
         for line in &block.lines {
@@ -114,15 +114,13 @@ pub fn document(blocks: &[Block], images: &[Vec<u8>]) -> Result<String, String> 
                 html.push_str(&format!("</{tag}>\n"));
             }
         }
-        if html.len() > 48 * 1024 * 1024 {
-            return Err("html: output exceeds 48 MiB".into());
-        }
+        crate::ResourceLimits::check("HTML bytes", html.len(), Some(limits.max_html_bytes))?;
     }
     if list_open {
         html.push_str("</ul>");
     }
     html.push_str("</main></body></html>");
-    crate::format_html(&html, &crate::ReadingOptions::default())
+    crate::reading::format_owned(html, &crate::ReadingOptions::default(), limits)
 }
 
 fn write_spans(html: &mut String, spans: &[Span], scale: f32, images: &[Vec<u8>]) -> Result<(), String> {

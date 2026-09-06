@@ -1,7 +1,7 @@
 use crate::{
-    extract, html,
+    ResourceLimits, extract, html,
     model::Diagnostic,
-    open_document, render,
+    open_document_with_limits, render,
     semantic::{self, Block},
 };
 use lopdf::{Document, ObjectId};
@@ -28,16 +28,20 @@ pub struct Conversion {
     image_bytes: usize,
     glyph_count: usize,
     page_heights: Vec<f32>,
+    limits: ResourceLimits,
 }
 
 impl Conversion {
     pub fn new(bytes: &[u8], password: Option<&str>) -> Result<Self, String> {
-        let document = open_document(bytes, password)?;
+        Self::with_limits(bytes, password, ResourceLimits::default())
+    }
+    pub fn with_limits(bytes: &[u8], password: Option<&str>, limits: ResourceLimits) -> Result<Self, String> {
+        let document = open_document_with_limits(bytes, password, &limits)?;
         for object in document.objects.values() {
             if let Ok(stream) = object.as_stream()
                 && stream.dict.get(b"Subtype").ok().and_then(|o| o.as_name().ok()) == Some(b"Image")
             {
-                crate::budgets::image(&stream.dict)?;
+                crate::budgets::image(&stream.dict, limits.max_decoded_image_pixels)?;
             }
         }
         let pages = document.get_pages().into_values().collect();
@@ -51,6 +55,7 @@ impl Conversion {
             image_bytes: 0,
             glyph_count: 0,
             page_heights: Vec::new(),
+            limits,
         })
     }
     pub fn pages(&self) -> usize {
@@ -60,18 +65,14 @@ impl Conversion {
         let Some(&id) = self.pages.get(self.next) else {
             return Ok(self.next);
         };
-        let (page, diagnostics) = extract::page(&self.document, id, self.next)?;
+        let (page, diagnostics) = extract::page_with_limits(&self.document, id, self.next, &self.limits)?;
         self.glyph_count += page.glyphs.len();
-        if self.glyph_count > 1_000_000 {
-            return Err("text: document exceeds one million glyphs".into());
-        }
+        ResourceLimits::check("glyphs", self.glyph_count, self.limits.max_glyphs)?;
         self.diagnostics.extend(diagnostics);
         let mut layout = semantic::page(&page);
         let base = self.images.len();
         if !layout.figures.is_empty() {
-            if base + layout.figures.len() > 500 {
-                return Err("render: document exceeds 500 figures".into());
-            }
+            ResourceLimits::check("figures", base + layout.figures.len(), self.limits.max_figures)?;
             let rect = crate::model::Rect { left: 0.0, top: 0.0, right: page.width, bottom: page.height };
             let pdf = crate::render_region::viewports(&self.document, id, &[rect])?;
             if base == 0 {
@@ -80,9 +81,7 @@ impl Conversion {
             }
             for png in render::figures(&pdf, &page, &layout.figures)? {
                 self.image_bytes += png.len();
-                if self.image_bytes > 24 * 1024 * 1024 {
-                    return Err("render: PNG output exceeds 24 MiB".into());
-                }
+                ResourceLimits::check("PNG bytes", self.image_bytes, Some(self.limits.max_png_bytes))?;
                 self.images.push(png);
             }
         }
@@ -113,7 +112,7 @@ impl Conversion {
             block.content = crate::normalize::lines(&block.lines);
             block.caption_content = crate::normalize::lines(&block.caption);
         }
-        let html = html::document(&self.blocks, &self.images)?;
+        let html = html::document(&self.blocks, &self.images, &self.limits)?;
         let mut warnings = Vec::new();
         for diagnostic in &self.diagnostics {
             if !warnings.contains(&diagnostic.message) {

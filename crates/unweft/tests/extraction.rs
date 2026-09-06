@@ -106,7 +106,7 @@ fn producer_tail_metadata_and_same_line_xref_are_normalized_in_memory() {
 #[test]
 fn oversized_inline_image_is_rejected_before_rendering() {
     let bytes = pdf(b"BI /W 100000 /H 100000 /BPC 8 /CS /RGB ID x EI", standard());
-    assert!(extract_document(&bytes, None).unwrap_err().contains("32 million pixels"));
+    assert!(extract_document(&bytes, None).unwrap_err().contains("32000000 pixels"));
 }
 
 #[test]

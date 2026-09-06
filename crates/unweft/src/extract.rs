@@ -22,6 +22,7 @@ pub(crate) struct Extractor<'a> {
     pub pending_clip: bool,
     pub operations: usize,
     pub image_pixels: u64,
+    pub limits: &'a crate::ResourceLimits,
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -131,15 +132,24 @@ impl<'a> Extractor<'a> {
         }
     }
     pub fn check_image(&mut self, dict: &Dictionary) -> Result<(), String> {
-        self.image_pixels += crate::budgets::image(dict)?;
-        if self.image_pixels > 64_000_000 {
-            return Err("render: page image pixel budget exceeds 64 million".into());
+        self.image_pixels += crate::budgets::image(dict, self.limits.max_decoded_image_pixels)?;
+        if self.image_pixels > self.limits.max_page_image_pixels as u64 {
+            return Err(format!("render: page image pixels exceed configured {}", self.limits.max_page_image_pixels));
         }
         Ok(())
     }
 }
 
 pub fn page(doc: &Document, id: ObjectId, index: usize) -> Result<(PageEvidence, Vec<Diagnostic>), String> {
+    page_with_limits(doc, id, index, &crate::ResourceLimits::default())
+}
+
+pub fn page_with_limits(
+    doc: &Document,
+    id: ObjectId,
+    index: usize,
+    limits: &crate::ResourceLimits,
+) -> Result<(PageEvidence, Vec<Diagnostic>), String> {
     let (transform, width, height) = pdf_io::page_geometry(doc, id)?;
     let resources = pdf_io::inherited(doc, id, b"Resources")?.unwrap_or(Object::Dictionary(Dictionary::new()));
     let resources = resources.as_dict().map_err(|e| e.to_string())?;
@@ -165,6 +175,7 @@ pub fn page(doc: &Document, id: ObjectId, index: usize) -> Result<(PageEvidence,
         pending_clip: false,
         operations: 0,
         image_pixels: 0,
+        limits,
         diagnostics: Vec::new(),
     };
     let dictionary = doc.get_dictionary(id).map_err(|e| e.to_string())?;
