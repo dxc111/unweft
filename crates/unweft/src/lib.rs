@@ -1,6 +1,7 @@
 //! Pure Rust PDF extraction and semantic HTML. No native engine or runtime fallback.
 use lopdf::Document;
 mod budgets;
+mod captions;
 mod content;
 pub mod conversion;
 mod document_layout;

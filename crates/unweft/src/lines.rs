@@ -299,10 +299,7 @@ pub fn cjk_pair(a: Option<char>, b: Option<char>) -> bool {
 }
 
 pub fn caption(text: &str) -> bool {
-    let text = text.trim_start();
-    ["Fig.", "Figure", "FIG.", "FIGURE", "图", "圖"].iter().any(|p| {
-        text.strip_prefix(p).is_some_and(|tail| tail.trim_start().chars().next().is_some_and(|c| c.is_ascii_digit()))
-    })
+    crate::captions::key(text).is_some()
 }
 
 fn horizontal_distance(a: Rect, b: Rect) -> f32 {

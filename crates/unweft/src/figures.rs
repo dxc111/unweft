@@ -1,5 +1,5 @@
 use crate::{
-    lines::{Line, caption},
+    lines::Line,
     model::{PageEvidence, Rect},
 };
 
@@ -42,60 +42,111 @@ fn detect_regions(page: &PageEvidence, lines: &[Line], labels: bool) -> Vec<Figu
     }
     // Thin slices have already contributed to their enclosing groups.
     groups.retain(|r| r.width() > 4.0 && r.height() > 4.0);
+    let captions = crate::captions::candidates(lines, false);
+    let assignments = crate::captions::associate(&captions, &groups, lines);
+    let reserved: Vec<_> = (0..groups.len()).map(|i| assignments.contains(&Some(i))).collect();
+    let mut consumed = vec![false; groups.len()];
     let mut figures = Vec::new();
-    for (index, line) in lines.iter().enumerate().filter(|(_, l)| caption(&l.text())) {
-        let mut candidates: Vec<usize> = groups
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| {
-                r.bottom <= line.rect.top + 2.0
-                    && line.rect.top - r.bottom < line.size * 5.0
-                    && horizontal_overlap(**r, line.rect) > 0.45
-            })
-            .map(|(i, _)| i)
-            .collect();
-        if candidates.is_empty() {
+    for (caption, assigned) in captions.iter().zip(assignments) {
+        let Some(i) = assigned else {
             continue;
-        }
-        candidates.sort_by(|a, b| groups[*b].bottom.total_cmp(&groups[*a].bottom));
-        let mut rect = groups.swap_remove(candidates[0]);
-        // Multi-panel figures may have labels and whitespace between panels.
+        };
+        consumed[i] = true;
+        let mut rect = groups[i];
         loop {
-            let candidate = groups.iter().position(|r| {
-                let gap = rect.top - r.bottom;
-                if gap < 0.0 || gap > line.size * 5.0 || horizontal_overlap(*r, rect) < 0.5 {
+            let next = groups.iter().enumerate().position(|(j, r)| {
+                if consumed[j] || reserved[j] || horizontal_overlap(*r, rect) < 0.5 {
+                    return false;
+                }
+                let (top, bottom) = if r.bottom <= rect.top {
+                    (r.bottom, rect.top)
+                } else if rect.bottom <= r.top {
+                    (rect.bottom, r.top)
+                } else {
+                    return false;
+                };
+                if bottom - top > caption.size * 5.0 {
+                    return false;
+                }
+                if captions.iter().any(|c| c.rect.top >= top && c.rect.bottom <= bottom) {
                     return false;
                 }
                 !lines.iter().any(|l| {
-                    l.rect.top >= r.bottom
-                        && l.rect.bottom <= rect.top
+                    l.rect.top >= top
+                        && l.rect.bottom <= bottom
                         && horizontal_overlap(l.rect, rect) > 0.5
-                        && l.text().chars().count() > 12
+                        && (l.text().chars().count() > 12
+                            || crate::captions::body_line(l)
+                            || l.spans.iter().any(|s| s.math.is_some())
+                            || crate::structure::line_tag(page, l).is_some())
                 })
             });
-            if let Some(i) = candidate {
-                rect = rect.union(groups.swap_remove(i));
-            } else {
+            let Some(j) = next else {
                 break;
+            };
+            consumed[j] = true;
+            rect = rect.union(groups[j]);
+        }
+        for (j, group) in groups.iter().enumerate() {
+            if !reserved[j] && crate::math_display::contained(*group, rect, 1.0) {
+                consumed[j] = true;
             }
         }
-        // Include figure labels outside image pixels, but leave its caption separate.
-        for label in lines.iter().filter(|l| labels && l.spans.iter().all(|s| s.math.is_none())) {
-            if label.rect.bottom < line.rect.top && label.rect.overlaps(rect, 5.0) && label.text().chars().count() < 40
-            {
+        let painted = rect;
+        let mut figure_labels = Vec::new();
+        // Only strong label evidence may extend a region outside its painted bounds.
+        for (j, label) in lines
+            .iter()
+            .enumerate()
+            .filter(|(j, l)| labels && !caption.lines.contains(j) && l.spans.iter().all(|s| s.math.is_none()))
+        {
+            if crate::lines::caption(&label.text()) {
+                continue;
+            }
+            let text = label.text();
+            let inside = label
+                .rect
+                .intersection(painted)
+                .is_some_and(|r| r.width() * r.height() > label.rect.width() * label.rect.height() * 0.8);
+            let structural_body = crate::structure::line_tag(page, label).is_some_and(|tag| tag.role != "Span");
+            if structural_body || !inside && crate::captions::body_line(label) {
+                continue;
+            }
+            let marker = text.trim().chars().count() <= 3 || label.rotated;
+            if inside || marker && label.rect.overlaps(painted, 5.0) {
                 rect = rect.union(label.rect);
+                figure_labels.push(j);
             }
         }
-        // Connected components wholly inside the assembled panel rectangle belong to it.
-        groups.retain(|r| {
-            !(r.left >= rect.left - 5.0
-                && r.right <= rect.right + 5.0
-                && r.top >= rect.top - 5.0
-                && r.bottom <= rect.bottom + 5.0)
+        for (j, label) in lines.iter().enumerate() {
+            if !labels
+                || figure_labels.contains(&j)
+                || caption.lines.contains(&j)
+                || label.spans.iter().any(|s| s.math.is_some())
+                || crate::lines::caption(&label.text())
+                || crate::structure::line_tag(page, label).is_some_and(|tag| tag.role != "Span")
+            {
+                continue;
+            }
+            if crate::math_display::contained(label.rect, rect, 0.5) {
+                figure_labels.push(j);
+            }
+        }
+        figures.push(Figure {
+            rect,
+            caption: caption.lines.first().copied(),
+            caption_lines: caption.lines.clone(),
+            labels: figure_labels,
+            math: false,
         });
-        figures.push(Figure { rect, caption: Some(index), caption_lines: vec![index], labels: Vec::new(), math: false });
     }
-    figures.extend(groups.into_iter().map(|rect| Figure { rect, caption: None, caption_lines: Vec::new(), labels: Vec::new(), math: false }));
+    figures.extend(groups.into_iter().enumerate().filter(|(i, _)| !consumed[*i]).map(|(_, rect)| Figure {
+        rect,
+        caption: None,
+        caption_lines: Vec::new(),
+        labels: Vec::new(),
+        math: false,
+    }));
     figures
 }
 
