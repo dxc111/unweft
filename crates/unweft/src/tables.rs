@@ -8,6 +8,7 @@ use serde::Serialize;
 pub struct Cell {
     pub column: usize,
     pub columns: usize,
+    pub rows: usize,
     pub lines: Vec<Line>,
 }
 #[derive(Clone, Debug, Serialize)]
@@ -105,7 +106,7 @@ pub fn detect(page: &PageEvidence, lines: &[Line]) -> Vec<Table> {
                 if let Some(cell) = cells.iter_mut().find(|c| c.column == first && c.columns == last - first + 1) {
                     cell.lines.push(line.clone());
                 } else {
-                    cells.push(Cell { column: first, columns: last - first + 1, lines: vec![line.clone()] });
+                    cells.push(Cell { column: first, columns: last - first + 1, rows: 1, lines: vec![line.clone()] });
                 }
             }
             cells.sort_by_key(|c| c.column);
