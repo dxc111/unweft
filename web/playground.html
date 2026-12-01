@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="在浏览器中将 PDF 转换为可重排的 HTML，对照原文、调整阅读格式并下载。文档留在本机。">
+  <title>PDF 转 HTML 在线体验 · Unweft</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="playground.css">
+</head>
+<body data-view="result">
+  <header class="site-header">
+    <a class="brand" href="playground.html"><i class="brand-mark" aria-hidden="true"></i>unweft</a>
+    <nav aria-label="站点导航"><a href="playground.html" aria-current="page">在线体验</a></nav>
+    <span class="local-note"><i class="status-led" aria-hidden="true"></i>文档留在本机</span>
+  </header>
+  <div class="app-body">
+    <aside class="sidebar" aria-label="示例文档">
+      <h2>示例文档</h2>
+      <div class="examples">
+        <button data-sample="sample.pdf" aria-pressed="true"><span class="file-icon" aria-hidden="true">▤</span><span><strong>图文排版</strong><small>段落、图片与双栏</small></span></button>
+        <button data-sample="unicode.pdf" aria-pressed="false"><span class="file-icon" aria-hidden="true">文</span><span><strong>中文段落</strong><small>中文文字与跨行接续</small></span></button>
+        <button data-sample="rotated.pdf" aria-pressed="false"><span class="file-icon" aria-hidden="true">↻</span><span><strong>旋转页面</strong><small>方向与阅读顺序</small></span></button>
+        <button data-sample="backgrounds.pdf" aria-pressed="false"><span class="file-icon" aria-hidden="true">▧</span><span><strong>背景与文字</strong><small>图形背景上的正文</small></span></button>
+      </div>
+      <div class="sidebar-note"><h3>解开页面，舒展文脉。</h3><p>从示例开始，或拖入自己的 PDF。对照原文，查看重排后的阅读内容。</p><p>复杂表格、公式与阅读顺序仍需核对；扫描文字不提供 OCR。</p><a href="pure.html">打开基础演示 <span aria-hidden="true">↗</span></a></div>
+      <span class="runtime">RUST + WEBASSEMBLY</span>
+    </aside>
+    <main>
+      <div class="heading">
+        <div class="document-title"><h1 id="document-title">图文排版</h1><p>从固定页面，到自由阅读。</p></div>
+        <div class="actions"><button id="integration">接入项目</button><button id="cancel" hidden>取消</button><button id="run" class="primary"><span aria-hidden="true">▶</span> 转换 PDF <kbd>⌘ ↵</kbd></button></div>
+      </div>
+      <div class="toolbar">
+        <button id="upload"><span aria-hidden="true">↑</span> 打开 PDF</button><input id="file" type="file" accept="application/pdf,.pdf" hidden>
+        <span id="file-info">sample.pdf</span>
+        <details class="password"><summary>文档密码</summary><label>PDF 密码<input id="password" type="password" autocomplete="off" placeholder="仅加密文档需要"></label></details>
+        <div class="mobile-switch" aria-label="工作区视图"><button data-view="source" aria-pressed="false">原文</button><button data-view="result" aria-pressed="true">结果</button></div>
+      </div>
+      <div class="workspace" id="workspace">
+        <section class="panel source-panel" aria-label="PDF 原文">
+          <div class="panelbar"><span class="panel-title"><span class="pdf-label">PDF</span> 原始文档</span><a id="open-pdf" target="_blank" rel="noopener" hidden>打开原件 ↗</a></div>
+          <div class="source-content"><object id="original" type="application/pdf" aria-label="原始 PDF 预览" hidden><p>当前浏览器无法内嵌预览 PDF，请使用上方「打开原件」。</p></object><div id="source-empty" class="empty"><span aria-hidden="true">▤</span><h2>把 PDF 放在这里</h2><p>拖入文件，或点击「打开 PDF」</p></div></div>
+          <footer class="panel-footer"><span id="source-meta">准备示例…</span><span>固定版式</span></footer>
+        </section>
+        <section class="panel result-panel" aria-label="转换结果">
+          <div class="panelbar">
+            <div class="tabs" role="tablist" aria-label="输出内容">
+              <button role="tab" id="preview-tab" aria-controls="preview-panel" aria-selected="true">阅读预览</button>
+              <button role="tab" id="code-tab" aria-controls="code-panel" aria-selected="false" tabindex="-1">HTML</button>
+              <button role="tab" id="report-tab" aria-controls="report-panel" aria-selected="false" tabindex="-1">诊断 <span id="warning-count">0</span></button>
+            </div>
+            <details class="settings"><summary>阅读格式 <span aria-hidden="true">⌄</span></summary><fieldset id="reading" disabled>
+              <label>正文字号<select id="font-size"><option>16</option><option selected>18</option><option>20</option><option>24</option><option>28</option></select></label>
+              <label>行距<select id="line-height"><option>1.6</option><option selected>1.8</option><option>2.0</option><option>2.2</option></select></label>
+              <label>图注字号<select id="caption-size"><option>13</option><option selected>15</option><option>17</option></select></label>
+              <label>内容宽度<select id="content-width"><option value="560">紧凑</option><option value="720" selected>标准</option><option value="960">宽松</option></select></label>
+              <label class="check"><input id="hide-running" type="checkbox" checked>隐藏重复页眉页脚</label>
+              <p>预览与下载同步更新，原文内容保留。</p>
+            </fieldset></details>
+          </div>
+          <div id="preview-panel" class="preview-content" role="tabpanel" aria-labelledby="preview-tab"><div id="result-empty" class="empty"><span aria-hidden="true">≋</span><h2>让内容重新流动</h2><p>转换后在这里预览可重排的 HTML</p></div><iframe id="preview" title="转换后的 HTML 阅读预览" sandbox="" hidden></iframe></div>
+          <div id="code-panel" class="code-content" role="tabpanel" aria-labelledby="code-tab" hidden><textarea id="code" readonly spellcheck="false" wrap="off" aria-label="生成的 HTML 源码" placeholder="转换后显示完整 HTML 源码。"></textarea></div>
+          <div id="report-panel" class="report-content" role="tabpanel" aria-labelledby="report-tab" tabindex="0" hidden><h2>转换诊断</h2><p>请结合原文核对内容，完成转换不代表版式与文字完全还原。</p><ul id="warnings"></ul><pre id="report">转换后显示诊断信息。</pre></div>
+          <footer class="panel-footer"><span id="metrics">等待转换</span><a id="download" class="download" download="converted.html" hidden>下载 HTML <span aria-hidden="true">↓</span></a></footer>
+        </section>
+      </div>
+      <footer class="statusbar"><p id="status" role="status" aria-live="polite">正在准备示例…</p><progress id="progress" aria-label="转换进度" hidden></progress><span class="status-detail">PDF → HTML · 本地转换</span></footer>
+    </main>
+  </div>
+  <dialog id="integration-dialog" aria-labelledby="integration-title"><form method="dialog"><button class="close" aria-label="关闭接入说明">×</button></form><h2 id="integration-title">接入项目</h2><p>构建后，将转换模块与 WASM 文件一起分发，保留相对路径。</p><pre>import { convertPdf } from './pure-converter.js';
+
+const result = await convertPdf(
+  new Uint8Array(await file.arrayBuffer())
+);
+// result.html 可保存为独立 HTML 文件。</pre><p>所需文件：pure-converter.js、pure-worker.js、pure-converter.d.ts 和 pure-pkg/。通过 HTTP 提供资源，使用 JavaScript 与 WASM 对应的 MIME 类型。</p><a href="pure-converter.d.ts" target="_blank" rel="noopener">查看接口声明 ↗</a></dialog>
+  <script type="module" src="playground.js"></script>
+</body>
+</html>
