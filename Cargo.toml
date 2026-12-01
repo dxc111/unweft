@@ -1,8 +1,10 @@
 [package]
 name = "unweft-pdfium"
-description = "Unweft 保留的 PDFium 转换原型"
+description = "Legacy PDFium-backed baseline prototype retained for Unweft validation"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/dxc111/unweft"
 publish = false
 
 [lib]

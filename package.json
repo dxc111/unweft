@@ -1,7 +1,12 @@
 {
   "name": "unweft",
-  "description": "基于 Rust 和 WebAssembly，在本地将 PDF 转换为可重排的 HTML",
+  "description": "Local-first PDF-to-reflowable-HTML structural parser powered by pure Rust and WebAssembly",
   "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dxc111/unweft.git"
+  },
   "private": true,
   "type": "module",
   "scripts": {
