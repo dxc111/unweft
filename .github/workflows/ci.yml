@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-and-wasm:
+    name: Pure-Rust Suite, Clippy & WASM Target
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: wasm32-unknown-unknown
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/unweft
+
+      - name: Lint (Clippy -D warnings)
+        run: cargo clippy --manifest-path crates/unweft/Cargo.toml --locked --all-targets -- -D warnings
+
+      - name: Check wasm32-unknown-unknown target
+        run: cargo check --manifest-path crates/unweft/Cargo.toml --target wasm32-unknown-unknown --locked
+
+      - name: Run unit & integration test suites
+        run: cargo test --manifest-path crates/unweft/Cargo.toml --locked
