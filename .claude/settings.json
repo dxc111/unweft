@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm run test:rust)",
+      "Bash(npm run build)",
+      "Bash(npm run build:rust)",
+      "Bash(cargo test --manifest-path crates/unweft/Cargo.toml*)",
+      "Bash(cargo clippy --manifest-path crates/unweft/Cargo.toml*)",
+      "Bash(cargo check --manifest-path crates/unweft/Cargo.toml*)"
+    ],
+    "deny": [
+      "Read(.env*)"
+    ]
+  }
+}
