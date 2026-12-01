@@ -35,7 +35,7 @@ pub fn pdf_string(bytes: &[u8]) -> Result<String, String> {
         if !bytes.len().is_multiple_of(2) {
             return Err("text: odd UTF-16 ActualText length".into());
         }
-        let units: Vec<u16> = bytes[2..].chunks_exact(2).map(|b| u16::from_be_bytes([b[0], b[1]])).collect();
+        let units: Vec<u16> = bytes[2..].as_chunks::<2>().0.iter().copied().map(u16::from_be_bytes).collect();
         String::from_utf16(&units).map_err(|e| format!("text: {e}"))
     } else if bytes.starts_with(&[0xef, 0xbb, 0xbf]) {
         String::from_utf8(bytes[3..].to_vec()).map_err(|e| format!("text: {e}"))

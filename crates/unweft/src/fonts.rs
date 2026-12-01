@@ -98,7 +98,7 @@ impl Font {
             .and_then(|o| o.as_stream().ok())
             .map(|s| {
                 s.get_plain_content_with_limit(crate::pdf_io::MAX_STREAM)
-                    .map(|bytes| bytes.chunks_exact(2).map(|b| u16::from_be_bytes([b[0], b[1]])).collect())
+                    .map(|bytes| bytes.as_chunks::<2>().0.iter().copied().map(u16::from_be_bytes).collect())
                     .map_err(|e| format!("font: CIDToGIDMap {e}"))
             })
             .transpose()?;

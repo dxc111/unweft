@@ -10,8 +10,10 @@ impl Extractor<'_> {
             "c" | "v" | "y" => {
                 let points = op
                     .operands
-                    .chunks_exact(2)
-                    .map(|p| Ok(self.state.ctm.point(pdf_io::number(&p[0])?, pdf_io::number(&p[1])?)))
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|[x, y]| Ok(self.state.ctm.point(pdf_io::number(x)?, pdf_io::number(y)?)))
                     .collect::<Result<Vec<_>, String>>()?;
                 self.path.curve(&points);
             }

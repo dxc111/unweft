@@ -71,7 +71,7 @@ fn embedded_cid_cff_preserves_an_unmapped_original_glyph() {
     let otf = include_bytes!("../data/NotoSansCJKsc-Regular.otf");
     let gid = skrifa::FontRef::new(otf).unwrap().charmap().map('A').unwrap().to_u32();
     let count = u16::from_be_bytes(otf[4..6].try_into().unwrap()) as usize;
-    let record = otf[12..12 + count * 16].chunks_exact(16).find(|r| &r[..4] == b"CFF ").unwrap();
+    let record = otf[12..12 + count * 16].as_chunks::<16>().0.iter().find(|r| &r[..4] == b"CFF ").unwrap();
     let offset = u32::from_be_bytes(record[8..12].try_into().unwrap()) as usize;
     let length = u32::from_be_bytes(record[12..16].try_into().unwrap()) as usize;
     let mut doc = Document::load_mem(&fixture(false, false)).unwrap();

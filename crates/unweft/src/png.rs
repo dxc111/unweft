@@ -7,13 +7,14 @@ pub fn encode(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
     if expected != Some(rgba.len()) {
         return Err("render: invalid RGBA buffer size".into());
     }
-    let opaque = rgba.chunks_exact(4).all(|p| p[3] == 255);
-    let gray = opaque && rgba.chunks_exact(4).all(|p| p[0] == p[1] && p[1] == p[2]);
+    let pixels_rgba = rgba.as_chunks::<4>().0;
+    let opaque = pixels_rgba.iter().all(|p| p[3] == 255);
+    let gray = opaque && pixels_rgba.iter().all(|p| p[0] == p[1] && p[1] == p[2]);
     let (pixels, color) = if gray {
-        (Cow::Owned(rgba.chunks_exact(4).map(|p| p[0]).collect::<Vec<_>>()), image::ExtendedColorType::L8)
+        (Cow::Owned(pixels_rgba.iter().map(|p| p[0]).collect::<Vec<_>>()), image::ExtendedColorType::L8)
     } else if opaque {
         (
-            Cow::Owned(rgba.chunks_exact(4).flat_map(|p| p[..3].iter().copied()).collect()),
+            Cow::Owned(pixels_rgba.iter().flat_map(|p| [p[0], p[1], p[2]]).collect()),
             image::ExtendedColorType::Rgb8,
         )
     } else {
